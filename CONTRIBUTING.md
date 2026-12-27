@@ -6,7 +6,7 @@ Bug reports and pull requests are welcome. Open an issue first for anything larg
 
 ```sh
 npm install
-npm test && npm run typecheck && npm run build
+npm test && npm run test:sqlite && npm run typecheck && npm run build
 ```
 
 Keep one change per pull request and describe what it changes for someone using Bagaj.

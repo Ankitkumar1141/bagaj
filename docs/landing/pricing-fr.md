@@ -1,6 +1,6 @@
 # Section tarifs en français
 
-Version française de la section « Pricing » de la landing (`web/src/Landing.tsx`, constantes `pricingTitle`, `plans`, `pricingNote`). Mêmes limites que la version anglaise : 25 compétences et 150 000 caractères en gratuit, 100 compétences et 1 000 000 de caractères avec Plus. Le constructeur choisit le mécanisme (route `/fr` ou sélecteur de langue) ; les chaînes sont prêtes à coller.
+Version française de la section « Pricing » de la landing (`web/src/Landing.tsx`, constantes `pricingTitle`, `plans`, `selfHostNote`, `pricingNote`). Mêmes limites que la version anglaise : 25 compétences et 150 000 caractères en gratuit, 100 compétences et 1 000 000 de caractères avec Plus. Le constructeur choisit le mécanisme (route `/fr` ou sélecteur de langue) ; les chaînes sont prêtes à coller.
 
 | Élément | Texte |
 |---|---|
@@ -23,6 +23,7 @@ Version française de la section « Pricing » de la landing (`web/src/Landing.t
 | Carte 3, ligne | Bagaj pour votre équipe ou vos clients. Nous le mettons en place avec vous. |
 | Carte 3, bouton | Nous écrire |
 | Carte 3, objet du mail | Bagaj pour une entreprise |
+| Ligne sous les cartes | Gratuit et sans limite sur votre propre serveur. (lien vers `docs/self-host.md` sur GitHub) |
 | Note | Seule la version actuelle de chaque compétence compte. L'historique des versions est gratuit. [Conditions](/fr/terms) |
 
 ## Au moment de payer

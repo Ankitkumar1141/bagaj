@@ -10,7 +10,7 @@ Bagaj keeps a « my voice » skill (Agent Skills `SKILL.md`) and hands it to Cla
 
 [![Site](https://img.shields.io/badge/site-bagaj.io-8fc39d?labelColor=0b0d0b)](https://bagaj.io)
 [![Remote MCP](https://img.shields.io/badge/remote_MCP-bagaj.io%2Fmcp-8fc39d?labelColor=0b0d0b)](https://bagaj.io/connect)
-[![Runs on Cloudflare](https://img.shields.io/badge/runs_on-Cloudflare_Workers_%2B_D1-ff6b35?labelColor=0b0d0b)](docs/ARCHITECTURE.md)
+[![Self-host with Docker](https://img.shields.io/badge/self--host-Docker-ff6b35?labelColor=0b0d0b)](docs/self-host.md)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-f1ecdf?labelColor=0b0d0b)](LICENSE)
 
 [Install](#install) · [Features](#features) · [Self-host](docs/self-host.md) · [Architecture and API](docs/ARCHITECTURE.md) · [Product decisions](IDEA.md)
@@ -63,7 +63,15 @@ By 31 January 2027, 10 people each have a « my voice » skill and have used it 
 
 ## Self-host and develop
 
-Bagaj runs on one Cloudflare Worker with a D1 database; the free Workers plan is enough to start. [docs/self-host.md](docs/self-host.md) covers local development, the self-hosted mode (`npm run deploy:self-host`: one owner, no plan or limit, and nothing sent to bagaj.io), optional Google sign-in and CI deploys.
+On any machine with Docker:
+
+```sh
+git clone https://github.com/Zacaria/bagaj.git && cd bagaj
+echo "APP_ORIGIN=http://localhost:8787" > .env
+docker compose up -d
+```
+
+Your copy has one owner, no plan and no limit, and sends nothing to bagaj.io. [docs/self-host.md](docs/self-host.md) covers the HTTPS address that Claude and ChatGPT on the web need, backups and updates, installing on Cloudflare instead, optional Google sign-in, local development and CI deploys.
 
 ## Licence
 

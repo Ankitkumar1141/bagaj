@@ -1,27 +1,38 @@
 import assert from "node:assert/strict";
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { Miniflare } from "miniflare";
 import type { TestContext } from "node:test";
 import worker from "../worker/index";
 
 export const origin = "http://localhost:8787";
 export async function fixture(t: TestContext, extraEnv: Record<string, string> = {}) {
-  const mf = new Miniflare({
-    modules: true,
-    script: "export default {fetch(){return new Response('local')}}",
-    d1Databases: ["DB"],
-    compatibilityDate: "2026-07-01",
-  });
-  t.after(() => mf.dispose());
-  const DB = await mf.getD1Database("DB");
-  const dir = new URL("../worker/migrations/", import.meta.url);
-  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort()) {
-    for (const stmt of (await readFile(new URL(file, dir), "utf8"))
-      .split("-- statement-breakpoint")
-      .map((s) => s.trim())
-      .filter(Boolean))
-      await DB.prepare(stmt).run();
+  let DB: D1Database;
+  if (process.env.TEST_DB === "sqlite") {
+    const { DatabaseSync } = await import("node:sqlite");
+    const { d1 } = await import("../server/d1");
+    const { migrate } = await import("../server/database");
+    const db = new DatabaseSync(":memory:");
+    t.after(() => db.close());
+    migrate(db);
+    DB = d1(db);
+  } else {
+    const { Miniflare } = await import("miniflare");
+    const mf = new Miniflare({
+      modules: true,
+      script: "export default {fetch(){return new Response('local')}}",
+      d1Databases: ["DB"],
+      compatibilityDate: "2026-07-01",
+    });
+    t.after(() => mf.dispose());
+    DB = (await mf.getD1Database("DB")) as unknown as D1Database;
+    const dir = new URL("../worker/migrations/", import.meta.url);
+    for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort()) {
+      for (const stmt of (await readFile(new URL(file, dir), "utf8"))
+        .split("-- statement-breakpoint")
+        .map((s) => s.trim())
+        .filter(Boolean))
+        await DB.prepare(stmt).run();
+    }
   }
   const env = {
     DB,

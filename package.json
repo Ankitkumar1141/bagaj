@@ -20,9 +20,11 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "worker:dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "format": "prettier --write worker tests web index.html vite.config.ts",
+    "format": "prettier --write worker server tests web index.html vite.config.ts",
     "kpis": "node scripts/kpis.mjs",
-    "plugin:zip": "node scripts/build-plugin.mjs"
+    "plugin:zip": "node scripts/build-plugin.mjs",
+    "build:server": "vite build -c vite.server.config.ts",
+    "test:sqlite": "TEST_DB=sqlite node --import tsx --test --test-force-exit tests/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

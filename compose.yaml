@@ -1,0 +1,17 @@
+name: bagaj
+services:
+  bagaj:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${LISTEN:-8787}:8787"
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?write it in .env, see docs/self-host.md}
+      SIGNUPS_OPEN: ${SIGNUPS_OPEN:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - bagaj-data:/data
+volumes:
+  bagaj-data:

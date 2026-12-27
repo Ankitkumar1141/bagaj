@@ -188,7 +188,9 @@ Button: Create your account
 Bagaj for your team or your clients. We set it up with you.
 Button: Talk to us → `mailto:z@havesomecode.io`
 
-Link under the cards: Terms → `/terms`.
+Line under the cards: Free and unlimited on your own server. → `docs/self-host.md` on GitHub.
+
+Link under it: Terms → `/terms`.
 
 ---
 

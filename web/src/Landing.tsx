@@ -53,6 +53,7 @@ const plans: Plan[] = [
   },
 ];
 const pricingNote = "Only the current version of each skill counts. Version history is free.";
+const selfHostNote = "Free and unlimited on your own server.";
 type Mode = "up" | "in";
 
 function InlineCode({ text }: { text: string }) {
@@ -338,6 +339,11 @@ export function Landing({
               );
             })}
           </div>
+          <p className="price-self-host">
+            <a href="https://github.com/Zacaria/bagaj/blob/main/docs/self-host.md">
+              {selfHostNote} <span>↗</span>
+            </a>
+          </p>
           <p className="price-note">
             {pricingNote} <a href="/terms">Terms</a>
           </p>

@@ -4,7 +4,7 @@ Bagaj stores the user's skills and serves them to the user's own AI (Claude, Cha
 
 ## Runtime
 
-One Cloudflare Worker (`worker/index.ts`) with D1 (`DB`) and static assets (`ASSETS`, the Vite build in `dist/`).
+One request handler (`worker/index.ts`) with a SQLite database (`DB`) and static assets (`ASSETS`, the Vite build in `dist/`). bagaj.io runs it as a Cloudflare Worker with D1. A self-hosted copy runs the same code in Docker, on Node ([Node server](#node-server)), or on Cloudflare.
 
 | Path | Handler |
 | --- | --- |
@@ -22,16 +22,28 @@ Set the domain verification value with `wrangler secret put OPENAI_APPS_CHALLENG
 
 ## Self-hosted mode
 
-One switch, off on bagaj.io, set in both halves by `npm run deploy:self-host` ([self-host.md](self-host.md)):
+One switch, off on bagaj.io, set in both halves by the `Dockerfile` and by `npm run deploy:self-host` ([self-host.md](self-host.md)):
 
-- **Worker**: `SELF_HOSTED: "true"` in `wrangler.self-host.jsonc`. `planFor` returns `unlimited` for every account and `billingEnabled` is false even with Stripe keys, so checkout, subscription actions and the webhook answer 404. That configuration has no Analytics Engine dataset, so `track()` writes nothing.
+- **Worker**: `SELF_HOSTED: "true"`, always set by `server/index.ts`, and in `wrangler.self-host.jsonc` for Cloudflare. `planFor` returns `unlimited` for every account and `billingEnabled` is false even with Stripe keys, so checkout, subscription actions and the webhook answer 404. Neither has an Analytics Engine dataset, so `track()` writes nothing.
 - **Sign-ups**: a self-hosted copy accepts its first account, then refuses every new one with `signups_closed` (403 by email, `?error=signups_closed` after Google), unless `SIGNUPS_OPEN` is `"true"`. The rule is in Better Auth's `validateUserInfo` (`worker/index.ts`), which runs before any user row is created, so it does not depend on the hosting. Existing accounts keep signing in, and Google still links to the account with the same address. The UI reads `signups` from `/api/auth-providers` and hides « Sign up ». bagaj.io ignores `SIGNUPS_OPEN`.
-- **Password**: `scripts/password-sql.ts` hashes a new password and returns the SQL that sets it and deletes the account's sessions; `scripts/set-password.ts` (`npm run set-password:self-host`) asks for the password and runs that SQL with `wrangler`. Another hosting reuses the first file with its own database client.
+- **Password**: `scripts/password-sql.ts` hashes a new password and returns the SQL that sets it and deletes the account's sessions; `server/set-password.ts` runs it on the SQLite file, `scripts/set-password.ts` (`npm run set-password:self-host`) with `wrangler`. Both ask for the password with `scripts/ask-password.ts`.
 - **Build**: Vite mode `self-host` (`web/src/lib/self-hosted.ts`). `index.html` loses every block between `<!-- bagaj.io only -->` and `<!-- /bagaj.io only -->` (Web Analytics, Hermes Signals, HaveSome Feedback, bagaj.io link previews), the legal pages, their links and the sign-up sentence are not built, `/` is the sign-in page, Settings shows « Self-hosted » without an offer, and Connect uses the address of the page. The « Source code » link stays (AGPL).
 
 A new third-party tag or a new link to bagaj.io goes inside these markers or behind `selfHosted`; `tests/self-hosted.test.ts` builds both modes and checks what each contains.
 
-## Data (D1, `worker/migrations`)
+### Node server
+
+`server/` gives `worker.fetch` what Cloudflare gives it, with Node alone (`node:sqlite`, no extra dependency). `npm run build:server` bundles it into `dist-server/`, so the image holds no `node_modules`.
+
+- **Database** (`server/d1.ts`, `server/database.ts`): the D1 calls the code uses (`prepare`, `bind`, `first`, `all`, `run`, `batch`, `exec`) on `bagaj.db`. `batch` is one transaction: all of it or nothing. It runs without `await`, so no other request can slip inside. Migrations run at start and are recorded in `d1_migrations`, the table Wrangler uses.
+- **Data folder** (`DATA_DIR`, the `/data` volume): `bagaj.db` and `auth-secret`, generated at the first start. Losing `auth-secret` signs every browser out.
+- **Client address**: taken from the connection. `CF-Connecting-IP` and `X-Forwarded-For` sent by a client are replaced. With `TRUST_PROXY=true`, the last `X-Forwarded-For` entry is used: the one the proxy in front added.
+- **Rate limits**: in memory, same values as on Cloudflare (10 client registrations and 20 sign-in or sign-up attempts a minute per address). They restart with the container, so run one container per database.
+- **Limits**: 2 MB per request body. No compression: the proxy in front can add it.
+
+A new D1 call or Cloudflare binding used in `worker/` must also work here: `npm run test:sqlite` runs the whole test suite on this adapter.
+
+## Data (D1 or SQLite, `worker/migrations`)
 
 - Better Auth tables: `user`, `session`, `account`, `verification`.
 - `skills (id, userId, name, description, content, version, createdAt, updatedAt)`, unique `(userId, name)`.
@@ -96,7 +108,7 @@ A skill can have one image, for example the portrait of an agent (`../IDEA.md`, 
 
 - **Prepared in the browser** (`web/src/lib/image.ts`): cropped to the centre, resized to 256 × 256 px and encoded again, as WebP where the browser can, otherwise PNG or JPEG. Encoding again drops the photo's metadata, GPS position included; the original file never leaves the device.
 - **Checked on the server** (`worker/images.ts`): PNG, JPEG or WebP, recognised from the first bytes and not from the declared type, 100 KB (102,400 bytes) at most. No SVG, no external URL.
-- **Stored in D1** next to the skill, no R2. The bytes are served only to the signed-in owner, with the recognised type, `nosniff` and `no-store`.
+- **Stored in the database** next to the skill, no R2. The bytes are served only to the signed-in owner, with the recognised type, `nosniff` and `no-store`.
 - **Not a skill change.** Setting or removing it creates no version, does not touch the skill's `updatedAt`, and counts neither toward the plan's characters nor for the clean-up. The MCP tools do not return it.
 - **Undo.** Removing deletes the image at once. The page keeps the bytes until the user leaves it, so « Undo » saves them again.
 
@@ -211,6 +223,7 @@ React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) +
 
 ## Checks
 
-- `npm test` — node test runner with Miniflare D1: skill save, versions, diff, OAuth + MCP flow.
+- `npm test` — node test runner with Miniflare D1: skill save, versions, diff, OAuth + MCP flow, and the Node server started as a real process.
+- `npm run test:sqlite` — the same tests on the SQLite adapter of the Node server.
 - `npm run typecheck`, `npm run build`.
 - Local: `.dev.vars` with `AUTH_SECRET`, `npm run db:migrate:local`, `npm run worker:dev`.

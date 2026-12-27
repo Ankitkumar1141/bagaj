@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createInterface } from "node:readline";
-import { Writable } from "node:stream";
+import { askPassword } from "./ask-password";
 import { passwordSql } from "./password-sql";
 
 const email = process.argv[2];
@@ -8,25 +7,7 @@ if (!email || process.argv.length !== 3) {
   console.error("Usage: npm run set-password:self-host -- you@example.com");
   process.exit(1);
 }
-const tty = process.stdin.isTTY;
-if (tty) process.stdout.write("New password (8 to 128 characters): ");
-const rl = createInterface({
-  input: process.stdin,
-  output: tty
-    ? new Writable({
-        write(_chunk, _encoding, callback) {
-          callback();
-        },
-      })
-    : undefined,
-  terminal: tty,
-});
-const password = await new Promise<string>((resolve) => {
-  rl.once("line", resolve);
-  rl.once("close", () => resolve(""));
-});
-rl.close();
-if (tty) process.stdout.write("\n");
+const password = await askPassword();
 let sql: string;
 try {
   sql = await passwordSql(email, password);
