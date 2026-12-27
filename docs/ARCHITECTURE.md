@@ -14,11 +14,20 @@ One Cloudflare Worker (`worker/index.ts`) with D1 (`DB`) and static assets (`ASS
 | `/.well-known/oauth-*`, `/oauth/*` | OAuth 2.1 authorization server for MCP clients |
 | `/.well-known/openai-apps-challenge` | OpenAI Apps domain verification (GET) |
 | `/mcp` | MCP server, Streamable HTTP, stateless JSON responses, Bearer token |
-| `/privacy`, `/terms`, `/support`, `/legal-notice` | static legal HTML generated from `docs/legal` |
+| `/privacy`, `/terms`, `/support`, `/legal-notice` | static legal HTML generated from `docs/legal` (bagaj.io only) |
 | everything else | the React SPA |
 
 Production: `https://bagaj.io` (`APP_ORIGIN`, Workers Custom Domain). `ALT_ORIGINS` lists extra origins served with their own OAuth metadata, so `https://backpack.chtatar-zacaria.workers.dev` keeps working for existing connections. Secret: `AUTH_SECRET` (`wrangler secret put AUTH_SECRET`; `.dev.vars` locally).
 Set the domain verification value with `wrangler secret put OPENAI_APPS_CHALLENGE` or as a var at upload time.
+
+## Self-hosted mode
+
+One switch, off on bagaj.io, set in both halves by `npm run deploy:self-host` ([self-host.md](self-host.md)):
+
+- **Worker**: `SELF_HOSTED: "true"` in `wrangler.self-host.jsonc`. `planFor` returns `unlimited` for every account and `billingEnabled` is false even with Stripe keys, so checkout, subscription actions and the webhook answer 404. That configuration has no Analytics Engine dataset, so `track()` writes nothing.
+- **Build**: Vite mode `self-host` (`web/src/lib/self-hosted.ts`). `index.html` loses every block between `<!-- bagaj.io only -->` and `<!-- /bagaj.io only -->` (Web Analytics, Hermes Signals, HaveSome Feedback, bagaj.io link previews), the legal pages, their links and the sign-up sentence are not built, `/` is the sign-in page, Settings shows « Self-hosted » without an offer, and Connect uses the address of the page. The « Source code » link stays (AGPL).
+
+A new third-party tag or a new link to bagaj.io goes inside these markers or behind `selfHosted`; `tests/self-hosted.test.ts` builds both modes and checks what each contains.
 
 ## Data (D1, `worker/migrations`)
 
@@ -34,11 +43,13 @@ Times are epoch milliseconds.
 
 ## Billing
 
-Plus uses Stripe with optional `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; both are required to enable billing. `PLUS_TESTERS` optionally restricts new checkouts to accounts with a verified email on the comma-separated allowlist and hides public availability. It does not prevent an existing subscriber from managing their subscription. The `subscriptions` table stores subscription status, period and withdrawal timestamps, and the latest Stripe event timestamp. Stripe API requests pin version `2024-06-20`.
+Bagaj.io only: a self-hosted copy has no billing. Plus uses Stripe with optional `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; both are required to enable billing. `PLUS_TESTERS` optionally restricts new checkouts to accounts with a verified email on the comma-separated allowlist and hides public availability. It does not prevent an existing subscriber from managing their subscription. The `subscriptions` table stores subscription status, period and withdrawal timestamps, and the latest Stripe event timestamp. Stripe API requests pin version `2024-06-20`.
 
 `GET /api/plus` reports public availability. Authenticated `GET /api/usage` includes billing status; `POST /api/billing/checkout`, `/sync`, `/cancel`, `/resume`, and `/withdraw` manage a subscription. `POST /api/stripe/webhook` verifies Stripe signatures and handles `checkout.session.completed` and `customer.subscription.created`, `.updated`, and `.deleted` events. The Stripe account is shared with other HaveSomeCode products: events for a subscription without the `bagaj_plus_monthly_eur` price, or for a user id Bagaj does not know, are acknowledged (200) and ignored. A user holds one subscription: a second active one (two checkouts paid from two tabs) is refunded and cancelled at once, and the first one stays. Refunds (withdrawal or duplicate) skip a payment that already has a refund, so a retried request does not fail.
 
 ## Usage measurement
+
+On a self-hosted copy only the D1 counter `mcp_usage_days` below exists, in its own database.
 
 - Cloudflare Web Analytics (site `bagaj.io`, cookieless beacon in `index.html` and the legal pages) counts visits and page views.
 - `worker/analytics.ts` `track()` writes product events to Workers Analytics Engine (binding `EVENTS`, dataset `bagaj_events`): `signup` (blob2 `email`/`google`), `connect` (blob3 AI tool family from the OAuth client name), `mcp_call` (blob2 tool name, blob4 `ok`/`error`), `skill_created` and `skill_updated` (blob2 `web`/`mcp`). `index1` is an HMAC of the user id with `AUTH_SECRET`; never an email, skill text, prompt or tool argument. Rows are kept 3 months.
@@ -47,7 +58,7 @@ Plus uses Stripe with optional `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; 
 
 ## Failure reports
 
-`index.html` loads the Hermes Signals collector (`https://frictions.havesomecode.io/f.js?p=bagaj`, `async`, so the app starts without it). No cookie, no storage, no visitor identifier.
+`index.html` loads the Hermes Signals collector (`https://frictions.havesomecode.io/f.js?p=bagaj`, `async`, so the app starts without it). No cookie, no storage, no visitor identifier. Bagaj.io only.
 
 - Seen by the script: uncaught JS errors, same-origin `fetch` answered 5xx, failed uploads.
 - Sent by the app (`window.friction`, `web/src/App.tsx`): `step connexion` (sign-up, sign-in or Google sign-in failed), `step connecteur` or `connecteur-<tool>` (the consent page failed), `404` (unknown address, before the redirect to `/`), `server GET /api/me 5xx`.
@@ -60,7 +71,7 @@ A skill is one Agent Skills `SKILL.md` text (agentskills.io): YAML front matter 
 
 - `name`: lowercase letters, digits and single hyphens, 1–64 chars, must equal the skill name the caller saves under.
 - `description`: 1–1024 chars, says when to use the skill; write it on one line or several (YAML `>`, `|`, wrapped or quoted).
-- Whole text ≤ 64 KB per skill. Current versions count toward the [plan limits](../worker/plans.ts): Free 25 skills and 150,000 characters (Unicode code points); Plus 100 skills and 1,000,000; Unlimited (accounts with a verified email in the D1 `plan_grants` table, case-insensitive) has no limit and is never offered checkout. Verified addresses in the comma-separated `ADMIN_EMAILS` Worker secret can manage grants from `/admin`. Version history is free. A save past a limit answers 409 `limit_reached` with a message naming the limit and linking to https://bagaj.io/settings#plan in the web UI; a save that does not grow a skill is always accepted. Usage: `GET /api/usage` (`{ plan, skills, characters, limits }`, `plan` is `free`, `plus` or `unlimited`; an unlimited plan has `limits: { skills: null, characters: null }`) and the `usage` field of MCP `list_skills`.
+- Whole text ≤ 64 KB per skill. Current versions count toward the [plan limits](../worker/plans.ts): Free 25 skills and 150,000 characters (Unicode code points); Plus 100 skills and 1,000,000; Unlimited (accounts with a verified email in the D1 `plan_grants` table, case-insensitive, and every account of a self-hosted copy) has no limit and is never offered checkout. Verified addresses in the comma-separated `ADMIN_EMAILS` Worker secret can manage grants from `/admin`. Version history is free. A save past a limit answers 409 `limit_reached` with a message naming the limit and linking to https://bagaj.io/settings#plan in the web UI; a save that does not grow a skill is always accepted. Usage: `GET /api/usage` (`{ plan, skills, characters, limits }`, `plan` is `free`, `plus` or `unlimited`; an unlimited plan has `limits: { skills: null, characters: null }`) and the `usage` field of MCP `list_skills`.
 - One skill per task, named after the task (e.g. `campaign-brief`, `meeting-report`).
 - The base voice skill is `my-voice`. Channel skills are `my-voice-<channel>` (e.g. `my-voice-linkedin-post`, `my-voice-client-email`).
 
@@ -194,7 +205,7 @@ The steps are in the `offer` result and the consent rule in the tool description
 
 The app and landing share the dark tokens in `web/src/landing/tokens.css`.
 
-React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) + motion. Pages: `/` (sign in / sign up), `/skills`, `/skills/:name` (Write / Preview, State, History; the open tab is in the URL: `?tab=state`, `?tab=history`), `/connect`, `/settings`, `/authorize` (OAuth consent).
+React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) + motion. Pages: `/` (landing with sign in / sign up; sign-in only on a self-hosted copy), `/skills`, `/skills/:name` (Write / Preview, State, History; the open tab is in the URL: `?tab=state`, `?tab=history`), `/connect`, `/settings`, `/authorize` (OAuth consent).
 
 ## Checks
 

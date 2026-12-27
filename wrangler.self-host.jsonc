@@ -1,0 +1,39 @@
+// Configuration of a self-hosted copy: fill in the three marked values, then `npm run deploy:self-host`.
+// Guide: docs/self-host.md
+{
+  // 1. Your Worker name.
+  "name": "bagaj",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  // Your own domain (a zone on your Cloudflare account). Without it, the copy runs on workers.dev.
+  // "routes": [{ "pattern": "bagaj.example.com", "custom_domain": true }],
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/oauth/*", "/.well-known/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bagaj",
+      // 2. The id printed by `npx wrangler d1 create bagaj`.
+      "database_id": "YOUR_DATABASE_ID",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "REGISTRATION_LIMITER", "namespace_id": "21001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "AUTH_ATTEMPT_LIMITER", "namespace_id": "21002", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "vars": {
+    // Self-hosted mode: no plan, no limit, no payment.
+    "SELF_HOSTED": "true",
+    // 3. The exact address people open, without a trailing slash.
+    "APP_ORIGIN": "https://bagaj.YOUR_SUBDOMAIN.workers.dev"
+  },
+  "observability": { "enabled": true }
+}

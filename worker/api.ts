@@ -158,7 +158,7 @@ export async function handleApi(
         });
       else if (method === "PUT") {
         const data = await objectBody(request);
-        const saved = await saveSkill(env.DB, user.id, name, data.content, "web", data.note);
+        const saved = await saveSkill(env, user.id, name, data.content, "web", data.note);
         if (saved.changed)
           await track(env, saved.version === 1 ? "skill_created" : "skill_updated", user.id, {
             detail: "web",

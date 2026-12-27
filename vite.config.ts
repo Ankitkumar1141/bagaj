@@ -51,8 +51,21 @@ function legalPages(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), legalPages()],
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(mode === "self-host"
+      ? [{
+          name: "self-host-html",
+          transformIndexHtml: {
+            order: "pre" as const,
+            handler: (html: string) =>
+              html.replace(/\s*<!-- bagaj.io only -->[\s\S]*?<!-- \/bagaj.io only -->/g, ""),
+          },
+        }]
+      : [legalPages()]),
+  ],
   resolve: { alias: { "@": fileURLToPath(new URL("./web/src", import.meta.url)) } },
   build: { outDir: "dist" },
   server: {
@@ -60,4 +73,4 @@ export default defineConfig({
       ["/api", "/mcp", "/oauth", "/.well-known"].map((path) => [path, "http://localhost:8787"]),
     ),
   },
-});
+}));

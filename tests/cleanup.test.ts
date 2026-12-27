@@ -30,7 +30,7 @@ test("clean-up timing, corrections, isolation and settings", async (t) => {
       .first(),
     dates,
   );
-  await saveSkill(f.DB, id, "alpha", content("alpha", "one"), "web");
+  await saveSkill(f.env, id, "alpha", content("alpha", "one"), "web");
   await f.DB.prepare("UPDATE settings SET cleanupDoneAt=?,cleanupOfferedAt=? WHERE userId=?")
     .bind(Date.now() - 8 * day, Date.now() - 8 * day, id)
     .run();
@@ -40,7 +40,7 @@ test("clean-up timing, corrections, isolation and settings", async (t) => {
   await updateSettings(f.DB, id, { cleanupFrequency: "monthly" });
   assert.deepEqual(await getCleanup(f.DB, id), { due: false });
   for (let i = 0; i < 10; i++)
-    await saveSkill(f.DB, id, "alpha", content("alpha", String(i)), i % 2 ? "web" : "mcp");
+    await saveSkill(f.env, id, "alpha", content("alpha", String(i)), i % 2 ? "web" : "mcp");
   assert.deepEqual(await getCleanup(f.DB, id), {
     due: true,
     corrections: 10,
@@ -85,10 +85,10 @@ test("corrections rank only retained skills after the last clean-up", async (t) 
     ["deleted", 4],
   ] as const) {
     for (let i = 0; i <= count; i++)
-      await saveSkill(f.DB, user.id, name, content(name, String(i)), "web");
+      await saveSkill(f.env, user.id, name, content(name, String(i)), "web");
   }
-  await saveSkill(f.DB, other.user.id, "other", content("other", "1"), "mcp");
-  await saveSkill(f.DB, other.user.id, "other", content("other", "2"), "mcp");
+  await saveSkill(f.env, other.user.id, "other", content("other", "1"), "mcp");
+  await saveSkill(f.env, other.user.id, "other", content("other", "2"), "mcp");
   await f.DB.prepare("DELETE FROM skills WHERE userId=? AND name='deleted'").bind(user.id).run();
   await f.DB.prepare("UPDATE skills SET createdAt=? WHERE userId=?")
     .bind(Date.now() - 31 * day, user.id)
@@ -118,7 +118,7 @@ test("MCP offers and records clean-up without changing skills", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("mcp-cleanup@example.test");
   const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
-  await saveSkill(f.DB, user.id, "alpha", content("alpha", "one"), "web");
+  await saveSkill(f.env, user.id, "alpha", content("alpha", "one"), "web");
   await f.DB.prepare("UPDATE skills SET createdAt=? WHERE userId=?")
     .bind(Date.now() - 31 * day, user.id)
     .run();

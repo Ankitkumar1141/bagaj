@@ -5,6 +5,8 @@ import { billingEnabled, webhook } from "./billing";
 import { handleOAuth } from "./oauth";
 
 export type Env = {
+  /** Enables self-hosted mode when set to "true". */
+  SELF_HOSTED?: string;
   DB: D1Database;
   ASSETS: Fetcher;
   /** Workers Analytics Engine dataset `bagaj_events` (product events, see worker/analytics.ts). */

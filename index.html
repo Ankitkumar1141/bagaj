@@ -14,17 +14,22 @@
       property="og:description"
       content="Your AI writes like you, not like an AI. Your style travels with you from one tool to the next."
     />
+    <!-- bagaj.io only -->
     <meta property="og:url" content="https://bagaj.io/" />
     <meta property="og:image" content="https://bagaj.io/icon.png" />
+    <!-- /bagaj.io only -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- bagaj.io only -->
     <!-- Hermes Signals: failures only, fixed words, no cookie (docs/ARCHITECTURE.md, Failure reports) -->
     <script type="module" async src="https://frictions.havesomecode.io/f.js?p=bagaj"></script>
+    <!-- /bagaj.io only -->
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/web/src/main.tsx"></script>
+    <!-- bagaj.io only -->
     <!-- Cloudflare Web Analytics: cookieless page views -->
     <script
       defer
@@ -37,5 +42,6 @@
       data-project="bagaj"
       defer
     ></script>
+    <!-- /bagaj.io only -->
   </body>
 </html>

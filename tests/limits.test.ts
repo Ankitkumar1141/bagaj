@@ -150,10 +150,10 @@ test("MCP character limit message has no commercial wording", async (t) => {
   const f = await fixture(t);
   const cookie = await f.account("mcp-characters@example.test");
   const user = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
-  await saveSkill(f.DB, user.user.id, "a", content("a", "a".repeat(60000)), "mcp");
-  await saveSkill(f.DB, user.user.id, "b", content("b", "b".repeat(60000)), "mcp");
+  await saveSkill(f.env, user.user.id, "a", content("a", "a".repeat(60000)), "mcp");
+  await saveSkill(f.env, user.user.id, "b", content("b", "b".repeat(60000)), "mcp");
   await assert.rejects(
-    saveSkill(f.DB, user.user.id, "c", content("c", "c".repeat(60000)), "mcp"),
+    saveSkill(f.env, user.user.id, "c", content("c", "c".repeat(60000)), "mcp"),
     (error: any) => {
       assert.equal(error.code, "limit_reached");
       assert.doesNotMatch(error.message, /plan|price|http|Plus/i);

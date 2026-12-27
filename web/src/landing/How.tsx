@@ -83,7 +83,7 @@ function Skill({ version }: { version: 1 | 2 }) {
 }
 export function How() {
   const [version, setVersion] = useState<1 | 2>(2);
-  const command = installTools.find((tool) => tool.id === "codex")!.copy;
+  const command = installTools().find((tool) => tool.id === "codex")!.copy;
   return (
     <section id="how" className="lp-section how-section">
       <div className="lp-kicker">01 — HOW IT WORKS</div>

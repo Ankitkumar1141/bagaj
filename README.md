@@ -63,7 +63,7 @@ By 31 January 2027, 10 people each have a « my voice » skill and have used it 
 
 ## Self-host and develop
 
-Bagaj runs on one Cloudflare Worker with a D1 database; the free Workers plan is enough to start. [docs/self-host.md](docs/self-host.md) covers local development, deploying your own copy, the optional secrets (Google sign-in, Stripe, admin grants) and CI deploys.
+Bagaj runs on one Cloudflare Worker with a D1 database; the free Workers plan is enough to start. [docs/self-host.md](docs/self-host.md) covers local development, the self-hosted mode (`npm run deploy:self-host`: no plan or limit, and nothing sent to bagaj.io), optional Google sign-in and CI deploys.
 
 ## Licence
 

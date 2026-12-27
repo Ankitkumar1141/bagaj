@@ -1,4 +1,5 @@
 import { createTwoFilesPatch } from "diff";
+import type { Env } from "./index";
 import { frontValue } from "./frontmatter";
 import { getUsage, planFor, PLANS, SETTINGS_PLAN_URL } from "./plans";
 
@@ -161,13 +162,14 @@ export async function saveState(
   };
 }
 export async function saveSkill(
-  db: D1Database,
+  env: Pick<Env, "DB" | "SELF_HOSTED">,
   userId: string,
   name: string,
   content: unknown,
   source: "web" | "mcp",
   note?: unknown,
 ) {
+  const db = env.DB;
   const parsed = parseSkill(name, content);
   if (note !== undefined && note !== null && typeof note !== "string")
     return bad("Note must be text.");
@@ -183,7 +185,7 @@ export async function saveSkill(
         version: old.version,
         diff: "",
       };
-    const plan = await planFor(db, userId),
+    const plan = await planFor(env, userId),
       // D1 cannot bind Infinity: the unlimited plan binds a bound no account reaches.
       limits = {
         skills: Math.min(PLANS[plan].skills, Number.MAX_SAFE_INTEGER),
@@ -259,7 +261,7 @@ export async function saveSkill(
       (old && (!current || current.id !== old.id || current.version !== old.version))
     )
       continue;
-    const usage = await getUsage(db, userId);
+    const usage = await getUsage(env, userId);
     const planName = plan === "free" ? "free" : source === "mcp" ? "current" : "Plus";
     const fmt = (n: number) => n.toLocaleString("en-US");
     if (!old && usage.skills >= limits.skills)

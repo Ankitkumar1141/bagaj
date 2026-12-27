@@ -5,8 +5,8 @@ import { installTools } from "../web/src/landing/install";
 
 const script = readFileSync(new URL("../docs/landing/script.md", import.meta.url), "utf8");
 test("installation sentences and copy blocks match the script", () => {
-  assert.equal(installTools.length, 6);
-  for (const [index, tool] of installTools.entries()) {
+  assert.equal(installTools().length, 6);
+  for (const [index, tool] of installTools().entries()) {
     const section = script.split(`### 3.${index + 1} `)[1]?.split(/\n### 3\.|\n---/)[0];
     assert.ok(section, `missing section 3.${index + 1}`);
     const sentence = section.match(/\*\*Sentence:\*\* (.+)/)?.[1];
@@ -32,6 +32,6 @@ test("installation sentences and copy blocks match the script", () => {
 });
 test("the setup prompt carries every tool's copy block", async () => {
   const { setupPrompt } = await import("../web/src/landing/install");
-  for (const tool of installTools)
-    assert.ok(setupPrompt.includes(tool.copy.replaceAll("\n", ", ")), tool.name);
+  for (const tool of installTools())
+    assert.ok(setupPrompt().includes(tool.copy.replaceAll("\n", ", ")), tool.name);
 });

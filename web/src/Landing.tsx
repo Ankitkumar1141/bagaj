@@ -5,6 +5,7 @@ import { api } from "./lib/api";
 import { Hero } from "./landing/Hero";
 import { How } from "./landing/How";
 import { installTools } from "./landing/install";
+import { instanceOrigin } from "./lib/self-hosted";
 import claude from "./landing/logos/claude-color.svg";
 import codex from "./landing/logos/codex-color.svg";
 import openai from "./landing/logos/openai.svg";
@@ -135,11 +136,12 @@ export function CopyBlock({ text, inline = false }: { text: string; inline?: boo
 }
 export function InstallPicker() {
   const [selected, setSelected] = useState(0);
-  const tool = installTools[selected];
+  const tools = installTools(instanceOrigin);
+  const tool = tools[selected];
   return (
     <>
       <div className="install-tabs" role="tablist" aria-label="AI tools">
-        {installTools.map((item, index) => (
+        {tools.map((item, index) => (
           <button
             key={item.id}
             id={`tool-${item.id}`}

@@ -85,7 +85,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
           version,
         })),
         settings: await getSettings(env.DB, userId),
-        usage: await getUsage(env.DB, userId),
+        usage: await getUsage(env, userId),
       });
     },
   );
@@ -193,7 +193,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
     },
     async ({ name, content, note }) => {
       try {
-        const saved = await saveSkill(env.DB, userId, name, content, "mcp", note);
+        const saved = await saveSkill(env, userId, name, content, "mcp", note);
         if (saved.changed)
           await track(env, saved.version === 1 ? "skill_created" : "skill_updated", userId, {
             detail: "mcp",

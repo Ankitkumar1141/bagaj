@@ -48,6 +48,7 @@ import { DiffView } from "@/components/DiffView";
 import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
 import { CopyBlock, InstallPicker, Landing } from "@/Landing";
 import { homeRedirect, safeNext } from "@/lib/home";
+import { selfHosted, instanceOrigin } from "@/lib/self-hosted";
 import { setupPrompt } from "@/landing/install";
 import { aiTool } from "../../worker/analytics";
 import { frontValue } from "../../worker/frontmatter";
@@ -268,7 +269,7 @@ function AuthCard({
           <ArrowRight size={16} />
         </Button>
       </form>
-      {(mode === "up" || google) && (
+      {!selfHosted && (mode === "up" || google) && (
         <p className="auth-legal">
           By creating an account you accept the <a href="/terms">Terms</a>. The{" "}
           <a href="/privacy">Privacy policy</a> explains how we handle your data.
@@ -280,10 +281,14 @@ function AuthCard({
 function LegalFooter() {
   return (
     <footer className="legal-footer">
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
-      <a href="/support">Support</a>
-      <a href="/legal-notice">Legal notice</a>
+      {!selfHosted && (
+        <>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/support">Support</a>
+          <a href="/legal-notice">Legal notice</a>
+        </>
+      )}
       <a href="https://github.com/Zacaria/bagaj">Source code</a>
     </footer>
   );
@@ -296,8 +301,30 @@ function Home() {
   const next = search.get("next");
   const destination = safeNext(next);
   if (loading) return <div className="loading">Loading…</div>;
-  const redirect = homeRedirect(Boolean(user), location.search);
+  const redirect = homeRedirect(Boolean(user), location.search, selfHosted);
   if (redirect) return <Navigate to={redirect} replace />;
+  if (selfHosted)
+    return (
+      <Page>
+        <div className="consent-page">
+          <span className="wordmark">
+            <img className="wordmark-mark" src="/brand/bagaj-mark-on-dark.svg" alt="" />
+            Bagaj
+          </span>
+          <div className="consent-intro">
+            <h1>Sign in to Bagaj.</h1>
+            <p className="muted">Your skills, in every AI you use.</p>
+          </div>
+          <ErrorLine error={error} />
+          <AuthCard
+            defaultMode="in"
+            callbackURL={destination}
+            onSuccess={() => navigate(destination, { replace: true })}
+          />
+          <LegalFooter />
+        </div>
+      </Page>
+    );
   return (
     <Landing
       signedIn={Boolean(user)}
@@ -1133,7 +1160,7 @@ function Connect() {
           Paste this into Claude Code, Codex, Gemini CLI or Copilot CLI and it adds Bagaj itself. In
           Claude or ChatGPT, it walks you through each click.
         </p>
-        <CopyBlock text={setupPrompt} />
+        <CopyBlock text={setupPrompt(instanceOrigin)} />
       </div>
       <div className="connect-section">
         <div className="eyebrow">Step by step</div>
@@ -1364,9 +1391,9 @@ function SettingsPage() {
       </div>
       <ErrorLine error={error} />
       <section className="settings-section" id="plan">
-        <h2>Your plan</h2>
-        {welcome && <p>Welcome to Plus. Your new limits are active.</p>}
-        {withdrawal && (
+        <h2>{selfHosted ? "Self-hosted" : "Your plan"}</h2>
+        {!selfHosted && welcome && <p>Welcome to Plus. Your new limits are active.</p>}
+        {!selfHosted && withdrawal && (
           <p>
             Withdrawal confirmed on {date(withdrawal.withdrawnAt)}. Refund of €
             {(withdrawal.refunded / 100).toFixed(2)} sent to your payment method.
@@ -1375,13 +1402,15 @@ function SettingsPage() {
         {usage ? (
           <>
             <p>
-              {usage.plan === "free"
-                ? "Free plan"
-                : usage.plan === "unlimited"
-                  ? "Unlimited plan · no limit on skills or characters"
-                  : usage.billing.cancelAtPeriodEnd
-                    ? `Plus ends on ${date(usage.billing.currentPeriodEnd)}`
-                    : `Plus plan · renews on ${date(usage.billing.currentPeriodEnd)}`}
+              {selfHosted
+                ? "No limit on skills or characters."
+                : usage.plan === "free"
+                  ? "Free plan"
+                  : usage.plan === "unlimited"
+                    ? "Unlimited plan · no limit on skills or characters"
+                    : usage.billing.cancelAtPeriodEnd
+                      ? `Plus ends on ${date(usage.billing.currentPeriodEnd)}`
+                      : `Plus plan · renews on ${date(usage.billing.currentPeriodEnd)}`}
             </p>
             <div className="plan-usage">
               {(["skills", "characters"] as const).map((key) => (
@@ -1409,7 +1438,8 @@ function SettingsPage() {
         ) : (
           <p className="muted">Loading plan…</p>
         )}
-        {usage &&
+        {!selfHosted &&
+          usage &&
           usage.plan !== "unlimited" &&
           (usage.plan === "free" ? (
             usage.billing.enabled ? (
@@ -1591,8 +1621,8 @@ function SettingsPage() {
         ))}
       </section>
       <p className="privacy">
-        Skills are stored encrypted at rest and sent only to the AI you connect. We never train on
-        your data.
+        Skills are stored encrypted at rest and sent only to the AI you connect.
+        {!selfHosted && " We never train on your data."}
       </p>
     </>
   );
