@@ -1,4 +1,5 @@
 import { createTwoFilesPatch } from "diff";
+import { frontValue } from "./frontmatter";
 import { getUsage, planFor, PLANS, SETTINGS_PLAN_URL } from "./plans";
 
 export class DomainError extends Error {
@@ -43,26 +44,12 @@ export function parseSkill(name: string, content: unknown) {
     return bad("Invalid skill name.");
   const match = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) return bad("Skill requires YAML front matter.");
-  const get = (key: string) => {
-    const values = [...match[1].matchAll(new RegExp(`^${key}:\\s*(.*?)\\s*$`, "gm"))];
-    if (values.length !== 1) return "";
-    let value = values[0][1].trim();
-    if (value.startsWith('"')) {
-      try {
-        value = JSON.parse(value);
-      } catch {
-        return "";
-      }
-    } else if (value.startsWith("'") && value.endsWith("'"))
-      value = value.slice(1, -1).replace(/''/g, "'");
-    else value = value.replace(/\s+#.*$/, "");
-    return typeof value === "string" ? value : "";
-  };
-  if (get("name") !== name) return bad("Front matter name must match the skill name.");
-  const description = get("description");
+  if (frontValue(match[1], "name") !== name)
+    return bad("Front matter name must match the skill name.");
+  const description = frontValue(match[1], "description");
   if (!description.trim() || description.length > 1024)
     return bad(
-      "Description must be 1 to 1024 characters, written on one line after 'description:'.",
+      "Description must be 1 to 1024 characters, after 'description:' in the front matter.",
     );
   return { name, description, content };
 }

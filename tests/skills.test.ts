@@ -1,6 +1,83 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./helpers";
+import { parseSkill } from "../worker/skills";
+
+const skillWith = (value: string) => `---\nname: my-voice\ndescription: ${value}\n---\nBody`;
+
+for (const [label, value, expected] of [
+  ["folded", ">\n  Use for\n  writing", "Use for writing"],
+  ["folded strip", ">-\n  Use for\n  writing", "Use for writing"],
+  ["literal strip", "|-\n  Use for\n  writing", "Use for\nwriting"],
+  ["paragraphs", ">\n  First paragraph\n\n  Second paragraph", "First paragraph\nSecond paragraph"],
+  [
+    "indented list",
+    ">\n  Use for:\n    - writing\n    - editing\n  Done",
+    "Use for:\n  - writing\n  - editing\nDone",
+  ],
+  ["explicit indent", "|2\n  First\n    Second", "First\n  Second"],
+  ["block header comment", "> # version 9\n  Use for\n  writing", "Use for writing"],
+  ["continuation comment", "Use for\n  writing # comment\n  today", "Use for writing today"],
+  ["next line", "\n  Use for\n  writing", "Use for writing"],
+  ["plain wrapped", "Use for\n  writing", "Use for writing"],
+  ["double quoted wrapped", '"Use for\n  writing"', "Use for writing"],
+  ["single quoted wrapped", "'Use for\n  writing'", "Use for writing"],
+  ["following key", ">\n  Use for\n  writing\nlicense: MIT", "Use for writing"],
+  ["plain colon", "Use when: x", "Use when: x"],
+  ["double quoted", '"Use when: x"', "Use when: x"],
+  ["single quoted", "'It''s useful'", "It's useful"],
+  ["comment", "text # comment", "text"],
+  ["quoted, then a blank line", '"Use for writing"\n\nlicense: MIT', "Use for writing"],
+] as const) {
+  test(`skill description: ${label}`, () => {
+    assert.equal(parseSkill("my-voice", skillWith(value)).description, expected);
+  });
+}
+
+test("skill description handles CRLF", () => {
+  assert.equal(
+    parseSkill("my-voice", skillWith(">\n  Use for\n  writing").replace(/\n/g, "\r\n")).description,
+    "Use for writing",
+  );
+});
+
+test("skill description rejects empty, duplicate, malformed and oversized values", () => {
+  for (const value of [
+    ">\nlicense: MIT",
+    ">",
+    "\nlicense: MIT",
+    "first\ndescription: second",
+    '"unfinished',
+  ]) {
+    assert.throws(
+      () => parseSkill("my-voice", skillWith(value)),
+      /Description must be 1 to 1024 characters/,
+    );
+  }
+  assert.equal(
+    parseSkill("my-voice", skillWith(`>\n  ${"x".repeat(511)}\n  ${"x".repeat(512)}`)).description
+      .length,
+    1024,
+  );
+  assert.throws(
+    () => parseSkill("my-voice", skillWith(`>\n  ${"x".repeat(512)}\n  ${"x".repeat(512)}`)),
+    /Description must be 1 to 1024 characters/,
+  );
+});
+
+test("skills API lists the full folded description", async (t) => {
+  const f = await fixture(t),
+    a = await f.account("multiline@example.test");
+  const response = await f.call(
+    "/api/skills/my-voice",
+    "PUT",
+    { content: skillWith(">\n  Use for\n  writing") },
+    a,
+  );
+  assert.equal(response.status, 200, await response.clone().text());
+  const list: any = await (await f.call("/api/skills", "GET", undefined, a)).json();
+  assert.equal(list.skills[0].description, "Use for writing");
+});
 
 const text = (line: string) => `---\nname: my-voice\ndescription: Use for writing\n---\n${line}\n`;
 test("skills version history, isolation, validation and settings", async (t) => {

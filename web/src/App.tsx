@@ -50,6 +50,7 @@ import { CopyBlock, InstallPicker, Landing } from "@/Landing";
 import { homeRedirect, safeNext } from "@/lib/home";
 import { setupPrompt } from "@/landing/install";
 import { aiTool } from "../../worker/analytics";
+import { frontValue } from "../../worker/frontmatter";
 
 type AuthState = {
   user: User | null;
@@ -517,11 +518,9 @@ function NewSkill() {
 function parseFront(content: string) {
   const match = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/);
   if (!match) return { name: "", description: "", body: content };
-  const name = match[1].match(/^name:\s*(.*)$/m)?.[1] || "";
-  const description = match[1].match(/^description:\s*(.*)$/m)?.[1] || "";
   return {
-    name: name.replace(/^['"]|['"]$/g, ""),
-    description: description.replace(/^['"]|['"]$/g, ""),
+    name: frontValue(match[1], "name"),
+    description: frontValue(match[1], "description"),
     body: content.slice(match[0].length),
   };
 }

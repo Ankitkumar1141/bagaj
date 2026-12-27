@@ -59,7 +59,7 @@ Plus uses Stripe with optional `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; 
 A skill is one Agent Skills `SKILL.md` text (agentskills.io): YAML front matter with `name` and `description`, then Markdown instructions.
 
 - `name`: lowercase letters, digits and single hyphens, 1–64 chars, must equal the skill name the caller saves under.
-- `description`: 1–1024 chars, says when to use the skill.
+- `description`: 1–1024 chars, says when to use the skill; write it on one line or several (YAML `>`, `|`, wrapped or quoted).
 - Whole text ≤ 64 KB per skill. Current versions count toward the [plan limits](../worker/plans.ts): Free 25 skills and 150,000 characters (Unicode code points); Plus 100 skills and 1,000,000; Unlimited (accounts with a verified email in the D1 `plan_grants` table, case-insensitive) has no limit and is never offered checkout. Verified addresses in the comma-separated `ADMIN_EMAILS` Worker secret can manage grants from `/admin`. Version history is free. A save past a limit answers 409 `limit_reached` with a message naming the limit and linking to https://bagaj.io/settings#plan in the web UI; a save that does not grow a skill is always accepted. Usage: `GET /api/usage` (`{ plan, skills, characters, limits }`, `plan` is `free`, `plus` or `unlimited`; an unlimited plan has `limits: { skills: null, characters: null }`) and the `usage` field of MCP `list_skills`.
 - One skill per task, named after the task (e.g. `campaign-brief`, `meeting-report`).
 - The base voice skill is `my-voice`. Channel skills are `my-voice-<channel>` (e.g. `my-voice-linkedin-post`, `my-voice-client-email`).
