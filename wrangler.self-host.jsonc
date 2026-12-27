@@ -32,6 +32,8 @@
   "vars": {
     // Self-hosted mode: no plan, no limit, no payment.
     "SELF_HOSTED": "true",
+    // Sign-ups close after the first account. "true" lets more people register.
+    "SIGNUPS_OPEN": "false",
     // 3. The exact address people open, without a trailing slash.
     "APP_ORIGIN": "https://bagaj.YOUR_SUBDOMAIN.workers.dev"
   },

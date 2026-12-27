@@ -9,7 +9,7 @@ One Cloudflare Worker (`worker/index.ts`) with D1 (`DB`) and static assets (`ASS
 | Path | Handler |
 | --- | --- |
 | `/api/auth/*` | Better Auth (email + password and optional Google sign-in, session cookie) |
-| `/api/auth-providers` | Public provider availability (`{ google: boolean }`) |
+| `/api/auth-providers` | Public sign-in options: `{ google: boolean }`, plus `signups: false` when a self-hosted copy is closed |
 | `/api/*` | JSON API for the web UI (session cookie) |
 | `/.well-known/oauth-*`, `/oauth/*` | OAuth 2.1 authorization server for MCP clients |
 | `/.well-known/openai-apps-challenge` | OpenAI Apps domain verification (GET) |
@@ -25,6 +25,8 @@ Set the domain verification value with `wrangler secret put OPENAI_APPS_CHALLENG
 One switch, off on bagaj.io, set in both halves by `npm run deploy:self-host` ([self-host.md](self-host.md)):
 
 - **Worker**: `SELF_HOSTED: "true"` in `wrangler.self-host.jsonc`. `planFor` returns `unlimited` for every account and `billingEnabled` is false even with Stripe keys, so checkout, subscription actions and the webhook answer 404. That configuration has no Analytics Engine dataset, so `track()` writes nothing.
+- **Sign-ups**: a self-hosted copy accepts its first account, then refuses every new one with `signups_closed` (403 by email, `?error=signups_closed` after Google), unless `SIGNUPS_OPEN` is `"true"`. The rule is in Better Auth's `validateUserInfo` (`worker/index.ts`), which runs before any user row is created, so it does not depend on the hosting. Existing accounts keep signing in, and Google still links to the account with the same address. The UI reads `signups` from `/api/auth-providers` and hides « Sign up ». bagaj.io ignores `SIGNUPS_OPEN`.
+- **Password**: `scripts/password-sql.ts` hashes a new password and returns the SQL that sets it and deletes the account's sessions; `scripts/set-password.ts` (`npm run set-password:self-host`) asks for the password and runs that SQL with `wrangler`. Another hosting reuses the first file with its own database client.
 - **Build**: Vite mode `self-host` (`web/src/lib/self-hosted.ts`). `index.html` loses every block between `<!-- bagaj.io only -->` and `<!-- /bagaj.io only -->` (Web Analytics, Hermes Signals, HaveSome Feedback, bagaj.io link previews), the legal pages, their links and the sign-up sentence are not built, `/` is the sign-in page, Settings shows « Self-hosted » without an offer, and Connect uses the address of the page. The « Source code » link stays (AGPL).
 
 A new third-party tag or a new link to bagaj.io goes inside these markers or behind `selfHosted`; `tests/self-hosted.test.ts` builds both modes and checks what each contains.

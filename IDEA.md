@@ -52,6 +52,12 @@ Stack is Node / React
     Proposed, not settled: no memory providers. Hermes can offer them because it runs the agent and calls the memory itself. Bagaj does not run the AI, so it would only relay to a service the AI can often connect to directly, and would have to hold its credentials.
 29. **Bagaj only supplies skills, even one level up.** An agent is a packaged set of skills, not a worker. Bagaj runs no model, connects to no account, schedules nothing and is not a chat app. [OpenBot](https://github.com/CopilotKit/OpenBot) (checked 24 December 2026) already does all of that for companies: agents with memory and skills, admin approval of shared skills, self-hosting, from $5 per active user a month. Proposed difference to hold: Bagaj adds no new workspace, the skills follow people into the AI they already use, whichever it is.
 
+## Decisions (27 December 2026)
+
+30. **Self-hosted mode is for one person, on the hosting they choose.** It is not tied to Cloudflare. Cloudflare is the way to install that exists today, described in `docs/self-host.md`. Teams stay under decision 27.
+31. **Sign-ups close after the first account of a self-hosted copy**, by email and with Google. A setting reopens them (`SIGNUPS_OPEN`). bagaj.io stays open to everyone.
+    Agent's choice, open to change: the owner sets a new password with a command (`npm run set-password:self-host`), because Bagaj sends no email and a forgotten password would lock them out for good.
+
 ## Roadmap (not validated, no work started)
 
 - **Open core for Business:** team features (shared brand voice, SSO, admin) in an `ee/` folder under a commercial licence, built when a real team asks for them.

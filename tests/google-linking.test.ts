@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createSign, generateKeyPairSync } from "node:crypto";
-import { fixture } from "./helpers";
+import { fixture, googleSignIn } from "./helpers";
 
 for (const verified of [true, false])
   test(`Google email verified=${verified} ${verified ? "links and starts a session" : "does not link"}`, async (t) => {
@@ -27,53 +26,7 @@ for (const verified of [true, false])
     )
       .bind("inert-token", owner!.id, "fixture", "x", "access", "refresh", 1, 1, 1)
       .run();
-    const start = await f.call("/api/auth/sign-in/social", "POST", {
-      provider: "google",
-      callbackURL: "/skills",
-    });
-    assert.equal(start.status, 200, await start.clone().text());
-    const { url } = (await start.json()) as { url: string };
-    const state = new URL(url).searchParams.get("state");
-    assert.ok(state);
-    const cookie = start.headers
-      .getSetCookie()
-      .map((s) => s.split(";")[0])
-      .join("; ");
-    assert.ok(cookie);
-    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-    const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
-    const now = Math.floor(Date.now() / 1000);
-    const unsigned = `${encode({ alg: "RS256", kid: "synthetic", typ: "JWT" })}.${encode({ iss: "https://accounts.google.com", aud: "synthetic-client", sub: "google-subject", email: "a@example.com", email_verified: verified, name: "A", iat: now, exp: now + 3600 })}`;
-    const sign = createSign("RSA-SHA256");
-    sign.update(unsigned);
-    const token = `${unsigned}.${sign.sign(privateKey).toString("base64url")}`;
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url === "https://oauth2.googleapis.com/token")
-        return Response.json({
-          access_token: "synthetic-access",
-          token_type: "Bearer",
-          expires_in: 3600,
-          id_token: token,
-        });
-      if (url === "https://www.googleapis.com/oauth2/v3/certs")
-        return Response.json({
-          keys: [
-            { ...publicKey.export({ format: "jwk" }), kid: "synthetic", alg: "RS256", use: "sig" },
-          ],
-        });
-      return originalFetch(input, init);
-    };
-    t.after(() => {
-      globalThis.fetch = originalFetch;
-    });
-    const callback = await f.call(
-      `/api/auth/callback/google?code=synthetic-code&state=${encodeURIComponent(state)}`,
-      "GET",
-      undefined,
-      cookie,
-    );
+    const callback = await googleSignIn(t, f, "a@example.com", verified);
     assert.equal(callback.status, 302, await callback.clone().text());
     if (!verified) {
       assert.equal((await f.DB.prepare("SELECT * FROM oauth_codes").all()).results.length, 1);

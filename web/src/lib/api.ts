@@ -115,7 +115,7 @@ export const api = {
   addGrant: (email: string) => request<{ grant: Grant }>("/api/admin/grants", "POST", { email }),
   removeGrant: (email: string) =>
     request<{ ok: true }>(`/api/admin/grants/${encodeURIComponent(email)}`, "DELETE"),
-  authProviders: () => request<{ google: boolean }>("/api/auth-providers"),
+  authProviders: () => request<{ google: boolean; signups?: false }>("/api/auth-providers"),
   googleSignIn: async (callbackURL: string, errorCallbackURL: string) => {
     const data = await request<{ url: string }>("/api/auth/sign-in/social", "POST", {
       provider: "google",

@@ -3,10 +3,13 @@ import { track } from "./analytics";
 import { handleApi } from "./api";
 import { billingEnabled, webhook } from "./billing";
 import { handleOAuth } from "./oauth";
+import { selfHosted } from "./plans";
 
 export type Env = {
   /** Enables self-hosted mode when set to "true". */
   SELF_HOSTED?: string;
+  /** Self-hosted only: "true" lets more people register after the first account. */
+  SIGNUPS_OPEN?: string;
   DB: D1Database;
   ASSETS: Fetcher;
   /** Workers Analytics Engine dataset `bagaj_events` (product events, see worker/analytics.ts). */
@@ -44,6 +47,15 @@ export default {
     });
   },
 };
+
+async function signupsOpen(env: Env) {
+  // shortcut: two first sign-ups in the same instant both pass; use a unique row if that ever matters.
+  return (
+    !selfHosted(env) ||
+    env.SIGNUPS_OPEN === "true" ||
+    !(await env.DB.prepare("SELECT 1 FROM user LIMIT 1").first())
+  );
+}
 
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname: path, origin: here } = new URL(request.url);
@@ -92,7 +104,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       available: billingEnabled(env) && !(env.PLUS_TESTERS ?? "").split(",").some((s) => s.trim()),
     });
   if (path === "/api/auth-providers" && request.method === "GET")
-    return Response.json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) });
+    return Response.json({
+      google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      ...((await signupsOpen(env)) ? {} : { signups: false }),
+    });
   if (path.startsWith("/api/")) {
     const auth = betterAuth({
       database: env.DB,
@@ -108,9 +123,15 @@ async function route(request: Request, env: Env): Promise<Response> {
         },
       },
       user: {
-        validateUserInfo: ({ user, source }) => {
+        validateUserInfo: async ({ user, source }) => {
           if (source.oauth?.providerId === "google" && user.emailVerified !== true)
             return { error: "google_email_not_verified" };
+          if (source.action === "create-user" && !(await signupsOpen(env)))
+            return {
+              error: "signups_closed",
+              errorDescription:
+                "Sign-ups are closed on this copy of Bagaj. Sign in with the existing account.",
+            };
         },
       },
       databaseHooks: {

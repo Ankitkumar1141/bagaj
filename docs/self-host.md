@@ -15,8 +15,9 @@ npm test && npm run typecheck
 
 ## Self-host
 
-A self-hosted copy runs in self-hosted mode: it is independent from bagaj.io.
+A self-hosted copy runs in self-hosted mode: it belongs to one person and is independent from bagaj.io.
 
+- Sign-ups close after the first account, by email and with Google. You can [reopen them](#let-someone-else-register).
 - Every account is unlimited. There is no plan and no payment, even if Stripe keys are set.
 - Nothing is sent to bagaj.io or HaveSomeCode: no Web Analytics, no failure reports, no feedback button.
 - HaveSomeCode's legal pages are not published. If you open your copy to other people, publish your own.
@@ -50,11 +51,31 @@ A self-hosted copy runs in self-hosted mode: it is independent from bagaj.io.
    npm run deploy:self-host  # build, apply D1 migrations, wrangler deploy
    ```
 
-Open your `APP_ORIGIN`, create an account, then follow the Connect page to add your copy to your AI. Anyone who can open the address can create an account.
+Open your `APP_ORIGIN` right away and create your account: the first person to register owns the copy, and sign-ups close behind them. Then follow the Connect page to add your copy to your AI.
 
-If you deployed a copy before this mode existed, put the same Worker name, `database_id` and `APP_ORIGIN` in `wrangler.self-host.jsonc` and run `npm run deploy:self-host`: accounts and skills stay.
+If you deployed a copy before this mode existed, put the same Worker name, `database_id` and `APP_ORIGIN` in `wrangler.self-host.jsonc` and run `npm run deploy:self-host`: accounts and skills stay, every existing account can still sign in, and nobody new can register.
 
 The footer links to Bagaj's source code. If you modify Bagaj, change that link (`LegalFooter` in `web/src/App.tsx`) to your modified source: the AGPL requires you to offer it to your users.
+
+### Let someone else register
+
+Set `SIGNUPS_OPEN` to `"true"` in `wrangler.self-host.jsonc` and run `npm run deploy:self-host`. Anyone who can open the address can then create an account, so set it back to `"false"` and deploy again once the person has registered. Each account has its own skills.
+
+### Set a new password
+
+Bagaj sends no email, so there is no « forgot password » link. From the folder you deployed from:
+
+```sh
+npm run set-password:self-host -- you@example.com
+```
+
+The command asks for the new password, then changes it in your database. Every browser is signed out; the AIs you connected stay connected. It also gives a password to an account that only used Google.
+
+If you forgot which address you used:
+
+```sh
+npx wrangler d1 execute DB --remote -c wrangler.self-host.jsonc --command "SELECT email FROM user"
+```
 
 ### Try it locally
 

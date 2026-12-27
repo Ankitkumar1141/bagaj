@@ -125,7 +125,9 @@ function AuthCard({
   callbackURL: string;
   defaultMode?: "up" | "in";
 }) {
-  const [mode, setMode] = useState<"up" | "in">(defaultMode);
+  const [tab, setTab] = useState<"up" | "in">(defaultMode);
+  const [signups, setSignups] = useState(!selfHosted);
+  const mode = signups ? tab : "in";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -134,8 +136,14 @@ function AuthCard({
   const [google, setGoogle] = useState(false);
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const oauthError = params.has("error") ? "Google sign-in failed. Please try again." : "";
+  const oauthError =
+    params.get("error") === "signups_closed"
+      ? "Sign-ups are closed on this copy of Bagaj. Sign in with the existing account."
+      : params.has("error")
+        ? "Google sign-in failed. Please try again."
+        : "";
   params.delete("error");
+  params.delete("error_description");
   const errorCallbackURL = location.pathname + (params.size ? `?${params}` : "");
   useEffect(() => {
     const failed = new URLSearchParams(window.location.search).get("error");
@@ -143,7 +151,10 @@ function AuthCard({
     if (failed !== null && failed !== "access_denied") window.friction?.("step", "connexion");
     api
       .authProviders()
-      .then((providers) => setGoogle(providers.google))
+      .then((providers) => {
+        setGoogle(providers.google);
+        setSignups(providers.signups !== false);
+      })
       .catch(() => setGoogle(false));
   }, []);
   const { refresh } = useContext(Auth);
@@ -165,28 +176,30 @@ function AuthCard({
   }
   return (
     <Card className="auth-card">
-      <div className="tab-row" role="tablist" aria-label="Account">
-        <button
-          role="tab"
-          aria-selected={mode === "up"}
-          onClick={() => {
-            setMode("up");
-            setError("");
-          }}
-        >
-          Sign up
-        </button>
-        <button
-          role="tab"
-          aria-selected={mode === "in"}
-          onClick={() => {
-            setMode("in");
-            setError("");
-          }}
-        >
-          Sign in
-        </button>
-      </div>
+      {signups && (
+        <div className="tab-row" role="tablist" aria-label="Account">
+          <button
+            role="tab"
+            aria-selected={mode === "up"}
+            onClick={() => {
+              setTab("up");
+              setError("");
+            }}
+          >
+            Sign up
+          </button>
+          <button
+            role="tab"
+            aria-selected={mode === "in"}
+            onClick={() => {
+              setTab("in");
+              setError("");
+            }}
+          >
+            Sign in
+          </button>
+        </div>
+      )}
       {google && (
         <>
           <Button
@@ -1632,6 +1645,7 @@ function Authorize() {
   const location = useLocation();
   const consentParams = new URLSearchParams(location.search);
   consentParams.delete("error");
+  consentParams.delete("error_description");
   const consentCallback = location.pathname + (consentParams.size ? `?${consentParams}` : "");
   const [request, setRequest] = useState<{
     clientName: string;

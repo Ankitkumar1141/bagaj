@@ -12,6 +12,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/check-legal.mjs",
     "build:self-host": "vite build --mode self-host",
+    "set-password:self-host": "node --import tsx scripts/set-password.ts",
     "deploy:self-host": "npm run build:self-host && wrangler d1 migrations apply DB --remote -c wrangler.self-host.jsonc && wrangler deploy -c wrangler.self-host.jsonc",
     "test": "node --import tsx --test --test-force-exit tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",

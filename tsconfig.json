@@ -16,5 +16,5 @@
     "baseUrl": ".",
     "paths": { "@/*": ["web/src/*"] }
   },
-  "include": ["worker", "web/src", "tests", "vite.config.ts"]
+  "include": ["worker", "web/src", "tests", "scripts/*.ts", "vite.config.ts"]
 }

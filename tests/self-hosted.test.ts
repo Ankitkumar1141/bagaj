@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fixture } from "./helpers";
+import { fixture, googleSignIn } from "./helpers";
+import { passwordSql } from "../scripts/password-sql";
 import { planFor } from "../worker/plans";
 import { homeRedirect } from "../web/src/lib/home";
 import { installTools, setupPrompt } from "../web/src/landing/install";
@@ -8,6 +9,131 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
+
+test("self-hosted sign-ups close after the first account", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true" });
+  assert.deepEqual(await (await f.call("/api/auth-providers")).json(), { google: false });
+  await f.account("first@example.test");
+  assert.deepEqual(await (await f.call("/api/auth-providers")).json(), {
+    google: false,
+    signups: false,
+  });
+  const second = await f.call("/api/auth/sign-up/email", "POST", {
+    email: "second@example.test",
+    password: "Synthetic-password-123",
+    name: "Second",
+  });
+  assert.equal(second.status, 403);
+  assert.equal(((await second.json()) as any).code, "signups_closed");
+  assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 1);
+  assert.equal(
+    (
+      await f.call("/api/auth/sign-in/email", "POST", {
+        email: "first@example.test",
+        password: "Synthetic-password-123",
+      })
+    ).status,
+    200,
+  );
+});
+
+test("Google respects closed self-hosted sign-ups but links the owner", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true" });
+  await f.account("owner@example.test");
+  const refused = await googleSignIn(t, f, "other@example.test", true, "/?from=test");
+  assert.equal(refused.status, 302);
+  assert.match(refused.headers.get("location")!, /error=signups_closed/);
+  assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 1);
+  const refusedCookie = refused.headers
+    .getSetCookie()
+    .map((s) => s.split(";")[0])
+    .join("; ");
+  assert.equal((await f.call("/api/me", "GET", undefined, refusedCookie)).status, 401);
+  const linked = await googleSignIn(t, f, "owner@example.test");
+  assert.equal(linked.headers.get("location"), "/skills");
+  const cookie = linked.headers
+    .getSetCookie()
+    .map((s) => s.split(";")[0])
+    .join("; ");
+  assert.equal((await f.call("/api/me", "GET", undefined, cookie)).status, 200);
+  assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 1);
+});
+
+test("Google can create the first self-hosted account", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true" });
+  const response = await googleSignIn(t, f, "owner@example.test");
+  assert.equal(response.headers.get("location"), "/skills");
+  assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 1);
+});
+
+test("self-hosted opt-in and hosted mode permit further registrations", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true", SIGNUPS_OPEN: "true" });
+  await f.account("first@example.test");
+  await f.account("second@example.test");
+  assert.equal((await googleSignIn(t, f, "third@example.test")).headers.get("location"), "/skills");
+  assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 3);
+  const hosted = await fixture(t, { SIGNUPS_OPEN: "false" });
+  await hosted.account("first@example.test");
+  await hosted.account("second@example.test");
+  assert.deepEqual(await (await hosted.call("/api/auth-providers")).json(), { google: false });
+});
+
+test("password SQL changes credentials, invalidates sessions and handles quoted addresses", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true" });
+  const email = "o'neil@example.test";
+  const cookie = await f.account(email);
+  const owner = await f.DB.prepare("SELECT id FROM user WHERE email=?")
+    .bind(email)
+    .first<{ id: string }>();
+  await f.DB.prepare("INSERT INTO oauth_clients VALUES(?,?,?,?)")
+    .bind("fixture", "Fixture", "[]", 1)
+    .run();
+  await f.DB.prepare(
+    "INSERT INTO oauth_tokens(id,userId,clientId,resource,accessTokenHash,refreshTokenHash,accessExpiresAt,refreshExpiresAt,createdAt) VALUES(?,?,?,?,?,?,?,?,?)",
+  )
+    .bind("token", owner!.id, "fixture", "x", "access", "refresh", 1, 1, 1)
+    .run();
+  const sql = await passwordSql(email.toUpperCase(), "New-password-123");
+  const [insert, remove] = sql.split("\n");
+  assert.equal((await f.DB.prepare(insert).all()).results.length, 1);
+  await f.DB.prepare(remove).run();
+  assert.equal((await f.DB.prepare("SELECT id FROM oauth_tokens").all()).results.length, 1);
+  assert.equal((await f.call("/api/me", "GET", undefined, cookie)).status, 401);
+  assert.equal(
+    (await f.call("/api/auth/sign-in/email", "POST", { email, password: "Synthetic-password-123" }))
+      .status,
+    401,
+  );
+  assert.equal(
+    (await f.call("/api/auth/sign-in/email", "POST", { email, password: "New-password-123" }))
+      .status,
+    200,
+  );
+  const unknown = (await passwordSql("nobody@example.test", "New-password-123")).split("\n");
+  assert.equal((await f.DB.prepare(unknown[0]).all()).results.length, 0);
+  await f.DB.prepare(unknown[1]).run();
+  assert.equal((await f.DB.prepare("SELECT id FROM account").all()).results.length, 1);
+  await assert.rejects(passwordSql(email, "1234567"), /8 to 128/);
+});
+
+test("password SQL adds credentials to a Google-only owner", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true" });
+  await googleSignIn(t, f, "owner@example.test");
+  const [insert, remove] = (await passwordSql("owner@example.test", "New-password-123")).split(
+    "\n",
+  );
+  assert.equal((await f.DB.prepare(insert).all()).results.length, 1);
+  await f.DB.prepare(remove).run();
+  assert.equal(
+    (
+      await f.call("/api/auth/sign-in/email", "POST", {
+        email: "owner@example.test",
+        password: "New-password-123",
+      })
+    ).status,
+    200,
+  );
+});
 
 test("self-hosted accounts can save 26 skills", async (t) => {
   const f = await fixture(t, { SELF_HOSTED: "true" });
