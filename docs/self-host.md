@@ -39,6 +39,8 @@ A self-hosted copy runs in self-hosted mode: it belongs to one person and is ind
    npx wrangler d1 create bagaj
    ```
 
+   Answer no when it offers to add the database to your configuration: it would edit `wrangler.jsonc`, the file of bagaj.io.
+
 3. Fill in `wrangler.self-host.jsonc`:
    - `name`: your Worker name.
    - `database_id`: the id printed at step 2.
@@ -50,6 +52,8 @@ A self-hosted copy runs in self-hosted mode: it belongs to one person and is ind
    openssl rand -base64 48 | npx wrangler secret put AUTH_SECRET -c wrangler.self-host.jsonc
    npm run deploy:self-host  # build, apply D1 migrations, wrangler deploy
    ```
+
+   The first command offers to create the Worker: answer yes.
 
 Open your `APP_ORIGIN` right away and create your account: the first person to register owns the copy, and sign-ups close behind them. Then follow the Connect page to add your copy to your AI.
 
