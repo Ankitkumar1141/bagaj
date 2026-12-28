@@ -315,10 +315,10 @@ export async function handleOAuth(request: Request, env: Env) {
     const h = bearer ? await hash(bearer) : "";
     const grant = bearer
       ? await env.DB.prepare(
-          "UPDATE oauth_tokens SET lastUsedAt=? WHERE accessTokenHash=? AND resource=? AND accessExpiresAt>? AND refreshExpiresAt>? RETURNING userId,(SELECT clientName FROM oauth_clients c WHERE c.clientId=oauth_tokens.clientId) clientName",
+          "UPDATE oauth_tokens SET lastUsedAt=? WHERE accessTokenHash=? AND resource=? AND accessExpiresAt>? AND refreshExpiresAt>? RETURNING userId,(SELECT clientName FROM oauth_clients c WHERE c.clientId=oauth_tokens.clientId) clientName, EXISTS(SELECT 1 FROM skill_contexts sc JOIN skills s ON s.id=sc.skillId WHERE s.userId=oauth_tokens.userId AND sc.projects<>'[]') hasProjectSkills",
         )
           .bind(now, h, resource, now, now)
-          .first<{ userId: string; clientName: string | null }>()
+          .first<{ userId: string; clientName: string | null; hasProjectSkills: number }>()
       : null;
     if (!grant)
       return new Response("Account connection required", {
@@ -337,7 +337,12 @@ export async function handleOAuth(request: Request, env: Env) {
     }
     let res: Response;
     if (await isLegacyRequest(request, parsedBody)) {
-      const server = makeServer(env, grant.userId, aiTool(grant.clientName));
+      const server = makeServer(
+        env,
+        grant.userId,
+        aiTool(grant.clientName),
+        !!grant.hasProjectSkills,
+      );
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
@@ -351,7 +356,7 @@ export async function handleOAuth(request: Request, env: Env) {
       }
     } else {
       res = await createMcpHandler(
-        () => makeServer(env, grant.userId, aiTool(grant.clientName)),
+        () => makeServer(env, grant.userId, aiTool(grant.clientName), !!grant.hasProjectSkills),
         {
           legacy: "reject",
         },

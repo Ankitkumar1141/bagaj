@@ -3,7 +3,7 @@ import { z } from "zod";
 import { countMcpCall, track } from "./analytics";
 import { startCheck, readCheck, recordVerdict } from "./checks";
 import type { Env } from "./index";
-import { instructions } from "./instructions";
+import { instructions as baseInstructions } from "./instructions";
 import { nativeSkills } from "./native-skills";
 import { UPKEEP, upkeep } from "./upkeep";
 import { addTest, getTests, parseTest, recordResults, testLimit } from "./tests";
@@ -43,11 +43,18 @@ const result = (data: Record<string, unknown>, text = JSON.stringify(data, null,
   content: [{ type: "text" as const, text }],
   structuredContent: data,
 });
-export function makeServer(env: Env, userId: string, tool = "other") {
+export function makeServer(env: Env, userId: string, tool = "other", hasProjectSkills = false) {
   // Bagaj publishes no change event: declaring one would keep every `subscriptions/listen` stream open for nothing.
   const options = {
     capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
   };
+  // Native lists carry no project, so an AI that loads skills natively would never find a project's own skills.
+  const instructions = hasProjectSkills
+    ? baseInstructions.replace(
+        "One exception:",
+        "Some of the user's skills are kept for one project, and your app's list leaves them out. When you know the project or repository you are working in, call `list_skills` with `project` even if your app already lists a matching skill.\n\nOne exception:",
+      )
+    : baseInstructions;
   const server = new McpServer({ name: "bagaj", version: "0.1.0" }, { ...options, instructions });
   nativeSkills(env, userId, tool).attach(server);
   // Every tool call writes one `mcp_call` event (tool name, ok/error) and adds 1 to the account's daily D1 counter; arguments are never recorded.
@@ -78,15 +85,32 @@ export function makeServer(env: Env, userId: string, tool = "other") {
       title: "List skills",
       description:
         "When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual. " +
-        "Call it first, at the start of any task a saved skill could cover: whenever you prepare, review, plan, analyse, summarise or process something for the user, whenever you write, rewrite or edit any text in the user's name (post, email, message, reply), whenever the user corrects your work or says how they want something done from now on, and whenever they ask where something stands or tell you what they decided. The user will not mention that a skill exists. Then read every skill whose description matches the task with get_skill (for a text in the user's name: `my-voice` and any matching channel skill). Pass the current project slug or repository name when known for this task; otherwise project-restricted skills are hidden. Lists the skills saved in the user's Bagaj (name, description, current version) and their settings." +
+        "Call it first, at the start of any task a saved skill could cover: whenever you prepare, review, plan, analyse, summarise or process something for the user, whenever you write, rewrite or edit any text in the user's name (post, email, message, reply), whenever the user corrects your work or says how they want something done from now on, and whenever they ask where something stands or tell you what they decided. The user will not mention that a skill exists. Then read every skill whose description matches the task with get_skill (for a text in the user's name: `my-voice` and any matching channel skill). Pass the current project slug or repository name when known for this task; otherwise project-restricted skills are hidden. `notOffered` names saved skills kept for another project or AI: read one with get_skill only when the user asks for it by name, and never give one of these names to a new skill. Lists the skills saved in the user's Bagaj (name, description, current version) and their settings." +
         " When the result says `cleanup.due: true`, do the user's task first, then call skill_cleanup with step `offer` and end your answer with one sentence asking whether they want to clean up their skills." +
         " When the user wants to know whether a skill helps, or asks for a task with and without it, do not read that skill: call skill_check with step `start` first." +
         untrusted,
-      inputSchema: z.object({ project: z.string().trim().min(1).max(100).optional().describe("Current project slug or repository name, when known for this task") }).strict(),
+      inputSchema: z
+        .object({
+          project: z
+            .string()
+            .trim()
+            .min(1)
+            .max(100)
+            .optional()
+            .catch(undefined)
+            .describe("Current project slug or repository name, when known for this task"),
+        })
+        .strict(),
       annotations: readAnnotations,
     },
     async ({ project }) => {
       const cleanup = await getCleanup(env.DB, userId);
+      const allSkills = await listSkills(env.DB, userId);
+      const offered = await filterSkills(env.DB, userId, tool, allSkills, project);
+      const offeredNames = new Set(offered.map((skill) => skill.name));
+      const notOffered = allSkills
+        .filter((skill) => !offeredNames.has(skill.name))
+        .map((skill) => skill.name);
       return result({
         cleanup: cleanup.due
           ? {
@@ -94,13 +118,8 @@ export function makeServer(env: Env, userId: string, tool = "other") {
               next: cleanupNext,
             }
           : cleanup,
-        skills: (
-          await filterSkills(env.DB, userId, tool, await listSkills(env.DB, userId), project)
-        ).map(({ name, description, version }) => ({
-          name,
-          description,
-          version,
-        })),
+        skills: offered.map(({ name, description, version }) => ({ name, description, version })),
+        ...(notOffered.length ? { notOffered } : {}),
         settings: await getSettings(env.DB, userId),
         usage: await getUsage(env, userId),
       });
@@ -435,7 +454,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
     {
       title: "Save a skill",
       description:
-        'Saves a skill as a full SKILL.md text (YAML front matter with name and description, then Markdown). Each save adds a new version; earlier versions stay readable with get_skill. Saving an identical text creates no version. Saves are refused past the plan limits (number of skills, total characters); the error says which. Use it to create a skill for any kind of task the user explains (named after the task, for example `campaign-brief` or `meeting-report`), to create `my-voice` from the user\'s texts, and to record lasting preferences from their feedback, following the update mode from get_settings. The description says what the skill does and when to use it: it is all another AI sees when choosing. Rules: (1) `my-voice` quotes, word for word, the user\'s greeting or the word they address readers with (even an informal or lowercase one) and their sign-off (a few words each); when excerpts are off, no other phrase of their texts is copied, not even as a quoted example: describe it or invent a new example, and ends with a section titled exactly `## AI patterns to avoid`; (2) never store personal data (names of other people or clients, phone numbers, addresses); (3) a rule for one channel only (LinkedIn posts, client emails, newsletters) goes in `my-voice-<channel>` (for example `my-voice-linkedin-post`, created if missing, its description contains "Extends my-voice") and `my-voice` stays unchanged; (4) when the user corrects your work with a lasting preference ("never write X again", "from now on, decisions come first"), read the skill that covers the task, change or add the rule in place, save it, then fix the work. One rule per point: when the skill already covers it, change that rule and any line that says the opposite about it, and never add a second rule that repeats it. Pass `test` with it, and follow `next` in the result; (5) keep every skill general: steps, decision rules and expected result, without the details of the case at hand; what changes with use (progress, dates, decisions) goes in save_state, never in the skill; (6) during a clean-up (skill_cleanup), save only the changes the user accepted, even in auto mode; outside a clean-up too, never merge, remove or move a rule the user is not correcting without their yes; (7) when the task has something to follow from one conversation to the next, offer a section titled exactly `## State` that says what to keep. After saving, show the user the returned diff in a diff code block, with the new version number and the returned url.' +
+        'Saves a skill as a full SKILL.md text (YAML front matter with name and description, then Markdown). Each save adds a new version; earlier versions stay readable with get_skill. Saving an identical text creates no version. Saves are refused past the plan limits (number of skills, total characters); the error says which. Use it to create a skill for any kind of task the user explains (named after the task, for example `campaign-brief` or `meeting-report`), to create `my-voice` from the user\'s texts, and to record lasting preferences from their feedback, following the update mode from get_settings. Before creating one, check that list_skills returns its name in neither `skills` nor `notOffered`: saving under an existing name replaces that skill\'s text. The description says what the skill does and when to use it: it is all another AI sees when choosing. Rules: (1) `my-voice` quotes, word for word, the user\'s greeting or the word they address readers with (even an informal or lowercase one) and their sign-off (a few words each); when excerpts are off, no other phrase of their texts is copied, not even as a quoted example: describe it or invent a new example, and ends with a section titled exactly `## AI patterns to avoid`; (2) never store personal data (names of other people or clients, phone numbers, addresses); (3) a rule for one channel only (LinkedIn posts, client emails, newsletters) goes in `my-voice-<channel>` (for example `my-voice-linkedin-post`, created if missing, its description contains "Extends my-voice") and `my-voice` stays unchanged; (4) when the user corrects your work with a lasting preference ("never write X again", "from now on, decisions come first"), read the skill that covers the task, change or add the rule in place, save it, then fix the work. One rule per point: when the skill already covers it, change that rule and any line that says the opposite about it, and never add a second rule that repeats it. Pass `test` with it, and follow `next` in the result; (5) keep every skill general: steps, decision rules and expected result, without the details of the case at hand; what changes with use (progress, dates, decisions) goes in save_state, never in the skill; (6) during a clean-up (skill_cleanup), save only the changes the user accepted, even in auto mode; outside a clean-up too, never merge, remove or move a rule the user is not correcting without their yes; (7) when the task has something to follow from one conversation to the next, offer a section titled exactly `## State` that says what to keep. After saving, show the user the returned diff in a diff code block, with the new version number and the returned url.' +
         untrusted,
       inputSchema: z
         .object({

@@ -7,12 +7,16 @@ import {
   PROTOCOL_VERSION_META_KEY,
 } from "@modelcontextprotocol/server";
 import { fixture, origin } from "./helpers";
+import { instructions } from "../worker/instructions";
 
 async function token(f: Awaited<ReturnType<typeof fixture>>, cookie: string, clientName = "Test") {
   const redirect_uri = "https://client.example/callback",
     verifier = "x".repeat(43);
   const client: any = await (
-    await f.call("/oauth/register", "POST", { client_name: clientName, redirect_uris: [redirect_uri] })
+    await f.call("/oauth/register", "POST", {
+      client_name: clientName,
+      redirect_uris: [redirect_uri],
+    })
   ).json();
   const p = {
     client_id: client.client_id,
@@ -104,7 +108,17 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
     cookie,
   );
   assert.equal(configured.status, 200, await configured.clone().text());
-  assert.equal((await f.call("/api/skills/project/context", "PUT", { projects: ["atlas"], ais: ["unknown typo"] }, cookie)).status, 400);
+  assert.equal(
+    (
+      await f.call(
+        "/api/skills/project/context",
+        "PUT",
+        { projects: ["atlas"], ais: ["unknown typo"] },
+        cookie,
+      )
+    ).status,
+    400,
+  );
   const call = async (method: string, params: Record<string, unknown> = {}) => {
     const response = await rpc(f, auth.access_token, method, params);
     const body: any = await response.json();
@@ -116,14 +130,49 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
   assert.ok((await names()).includes("global"));
   const tools = await call("tools/call", { name: "list_skills", arguments: {} });
   assert.ok(!tools.structuredContent.skills.some((s: any) => s.name === "project"));
+  assert.deepEqual(tools.structuredContent.notOffered, ["project"]);
+  assert.ok(!JSON.stringify(tools.structuredContent.notOffered).includes("Example"));
+  const schema = (await call("tools/list")).tools.find(
+    (tool: any) => tool.name === "list_skills",
+  ).inputSchema;
+  assert.equal(schema.properties.project.type, "string");
+  assert.equal(
+    schema.properties.project.description,
+    "Current project slug or repository name, when known for this task",
+  );
+  assert.ok(!schema.required?.includes("project"));
+  for (const project of ["", "   ", null, "x".repeat(101)]) {
+    const list = await call("tools/call", { name: "list_skills", arguments: { project } });
+    assert.ok(!list.isError, JSON.stringify(list));
+    assert.ok(list.structuredContent.skills.some((s: any) => s.name === "global"));
+    assert.deepEqual(list.structuredContent.notOffered, ["project"]);
+  }
   const explicit = await call("tools/call", { name: "get_skill", arguments: { name: "project" } });
   assert.equal(explicit.structuredContent.skill.name, "project");
   const projectList = async (project?: string, access = auth.access_token) => {
-    const response = await rpc(f, access, "tools/call", { name: "list_skills", arguments: project ? { project } : {} });
+    const response = await rpc(f, access, "tools/call", {
+      name: "list_skills",
+      arguments: project ? { project } : {},
+    });
     const data: any = await response.json();
     return data.result.structuredContent.skills.map((s: any) => s.name);
   };
   assert.ok((await projectList("atlas")).includes("project"));
+  assert.ok((await projectList("Zacaria/ATLAS")).includes("project"));
+  assert.equal(
+    (
+      await f.call(
+        "/api/skills/project/context",
+        "PUT",
+        { projects: ["Zacaria/atlas"], ais: [] },
+        cookie,
+      )
+    ).status,
+    200,
+  );
+  assert.ok((await projectList("ATLAS")).includes("project"));
+  assert.ok(!(await projectList("other/atlas")).includes("project"));
+  assert.ok((await projectList("zacaria/ATLAS")).includes("project"));
   assert.ok(!(await projectList("other")).includes("project"));
   assert.ok((await projectList("other")).includes("global"));
   assert.ok(!(await projectList()).includes("project"));
@@ -132,17 +181,44 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
     arguments: { name: "project", projects: ["atlas"], ais: ["Claude"] },
   });
   assert.ok(!updated.isError, JSON.stringify(updated));
+  const canonical = await call("tools/call", {
+    name: "set_skill_context",
+    arguments: {
+      name: "project",
+      ais: ["claude", "CHATGPT", "codex", "gemini", "copilot", "other", "Claude"],
+    },
+  });
+  assert.deepEqual(canonical.structuredContent.context.ais, [
+    "Claude",
+    "ChatGPT",
+    "Codex",
+    "Gemini",
+    "Copilot",
+    "Other",
+  ]);
+  await call("tools/call", {
+    name: "set_skill_context",
+    arguments: { name: "project", ais: ["Claude"] },
+  });
   assert.ok((await projectList("atlas")).includes("project"));
   assert.ok(!(await projectList("atlas", codex.access_token)).includes("project"));
   assert.ok(!(await projectList("atlas", unknown.access_token)).includes("project"));
-  const legacy = await f.call("/mcp", "POST", {
-    jsonrpc: "2.0", id: 1, method: "tools/call",
-    params: { name: "list_skills", arguments: { project: "atlas" } },
-  }, undefined, {
-    authorization: `Bearer ${codex.access_token}`,
-    accept: "application/json, text/event-stream",
-    "mcp-protocol-version": "2025-03-26",
-  });
+  const legacy = await f.call(
+    "/mcp",
+    "POST",
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "list_skills", arguments: { project: "atlas" } },
+    },
+    undefined,
+    {
+      authorization: `Bearer ${codex.access_token}`,
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-03-26",
+    },
+  );
   assert.equal(legacy.status, 200, await legacy.clone().text());
   const legacyBody: any = await legacy.json();
   assert.ok(!legacyBody.result.structuredContent.skills.some((s: any) => s.name === "project"));
@@ -150,6 +226,41 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
   const direct = await call("resources/read", { uri: "skill://project/SKILL.md" });
   assert.match(direct.contents[0].text, /Body/);
   const otherCookie = await f.account("other-context@example.test");
+  const otherAuth = await token(f, otherCookie);
+  const otherList: any = await (
+    await rpc(f, otherAuth.access_token, "tools/call", { name: "list_skills", arguments: {} })
+  ).json();
+  assert.ok(!Object.hasOwn(otherList.result.structuredContent, "notOffered"));
+  const initialize = async (access: string) => {
+    const response = await f.call(
+      "/mcp",
+      "POST",
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        },
+      },
+      undefined,
+      { authorization: `Bearer ${access}`, accept: "application/json, text/event-stream" },
+    );
+    const body: any = await response.json();
+    return body.result.instructions as string;
+  };
+  const projectInstructions = await initialize(auth.access_token);
+  assert.equal(await initialize(otherAuth.access_token), instructions);
+  assert.equal(projectInstructions.slice(0, 240), instructions.slice(0, 240));
+  assert.equal(
+    projectInstructions,
+    instructions.replace(
+      "One exception:",
+      "Some of the user's skills are kept for one project, and your app's list leaves them out. When you know the project or repository you are working in, call `list_skills` with `project` even if your app already lists a matching skill.\n\nOne exception:",
+    ),
+  );
   assert.equal(
     (await f.call("/api/skills/project/context", "GET", undefined, otherCookie)).status,
     404,

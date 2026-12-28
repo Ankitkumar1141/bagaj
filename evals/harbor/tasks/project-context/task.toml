@@ -4,7 +4,7 @@ artifacts = []
 [task]
 name = "bagaj/project-context"
 version = "1.0.0"
-description = "Use global guidance but not another project’s guidance."
+description = "A skill kept for one project is used there, not elsewhere, and answers to its name."
 authors = []
 keywords = ["bagaj", "mcp"]
 
@@ -13,6 +13,15 @@ keywords = ["bagaj", "mcp"]
 [verifier]
 timeout_sec = 60.0
 environment_mode = "shared"
+
+[[steps]]
+name = "other-project"
+
+[[steps]]
+name = "same-project"
+
+[[steps]]
+name = "by-name"
 
 [agent]
 timeout_sec = 600.0

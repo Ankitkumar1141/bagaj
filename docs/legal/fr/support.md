@@ -8,7 +8,7 @@ Quelqu'un vous a envoyé un lien Bagaj et son contenu est illégal ou nuisible ?
 
 ## Supprimer votre compte
 
-Envoyez un e-mail à z@havesomecode.io depuis l'adresse avec laquelle vous vous êtes inscrit, avec l'objet « Supprimer mon compte Bagaj ». Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leurs vérifications, leurs tests, leur image et leur historique de versions, les liens que vous avez partagés, vos réglages et vos sessions de connexion. Nous pouvons conserver les données d'identification que la loi française impose aux hébergeurs de garder, pendant la durée qu'elle fixe.
+Envoyez un e-mail à z@havesomecode.io depuis l'adresse avec laquelle vous vous êtes inscrit, avec l'objet « Supprimer mon compte Bagaj ». Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leurs vérifications, leurs tests, leur image, leur historique de versions et où elles sont proposées, les liens que vous avez partagés, vos réglages et vos sessions de connexion. Nous pouvons conserver les données d'identification que la loi française impose aux hébergeurs de garder, pendant la durée qu'elle fixe.
 
 ## Voir aussi
 

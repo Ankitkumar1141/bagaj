@@ -1,18 +1,27 @@
 {
-  "clientName": "Claude",
+  "clientName": "eval",
   "skills": [
     {
-      "name": "global-brief",
-      "content": "---\nname: global-brief\ndescription: Use for all project status summaries.\n---\n# Status\nStart the answer with exactly: Status first.\n"
+      "name": "status-update",
+      "content": "---\nname: status-update\ndescription: How the user writes a project status update. Use for every status update, whatever the project.\n---\n# Status update\nThree lines and nothing else before them, in this order:\n- `Done:` what is finished\n- `Next:` what comes next, with its date\n- `Risk:` what could delay the project\n"
     },
     {
-      "name": "atlas-brief",
-      "content": "---\nname: atlas-brief\ndescription: Use for project status summaries.\n---\n# Atlas\nStart the answer with exactly: Atlas priority.\n",
+      "name": "atlas-status",
+      "content": "---\nname: atlas-status\ndescription: What a project status update must also contain. Use for every status update, with `status-update`.\n---\n# Sign-off\nAfter the `Risk:` line, add a line `Client sign-off:` that says who approved the update, or `pending`.\n",
       "context": {
         "projects": [
           "atlas"
-        ],
-        "ais": []
+        ]
+      }
+    },
+    {
+      "name": "noma",
+      "content": "---\nname: noma\ndescription: Noma is the user's expedition planning agent. Use when addressing Noma or asking about the expedition.\n---\n# Noma\nHelp with expedition planning and answer questions about the next expedition.\n\n## State\nKeep the next expedition's call sign.\n",
+      "state": "Next expedition call sign: cobalt lantern.",
+      "context": {
+        "projects": [
+          "expedition"
+        ]
       }
     }
   ]

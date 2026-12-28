@@ -13,8 +13,9 @@ Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que vo
 - **L'image d'une compétence**, si vous en ajoutez une. Votre navigateur la recadre en petit carré et l'encode à nouveau avant de l'envoyer, ce qui retire les informations qu'une photo contient, comme le lieu où elle a été prise. Nous ne recevons que cette petite image, jamais le fichier d'origine. Vous seul pouvez la voir, une fois connecté à Bagaj, et elle n'est pas envoyée à votre IA.
 - **Les vérifications d'une compétence**, si vous en faites. Une vérification compare une tâche faite sans la compétence, puis avec elle. Nous gardons votre choix, la version de la compétence, l'application d'IA utilisée et les dates. Le résultat écrit sans la compétence passe par Bagaj, pour que nous puissions nous assurer qu'il existe avant de donner la compétence à votre IA. Nous ne l'enregistrons pas et ne le journalisons pas. Le résultat écrit avec la compétence ne nous est jamais envoyé.
 - **Les tests d'une compétence.** Quand vous corrigez votre IA pour de bon, elle peut enregistrer le cas comme test : une courte description de la situation et le résultat que vous attendez. Elle a pour consigne de ne pas y mettre d'informations personnelles. Nous gardons le test, sa réussite ou son échec pour chaque version de la compétence, l'application d'IA qui l'a rejoué et les dates. Quand votre IA rejoue les tests, ses réponses passent par Bagaj, pour qu'elle ne reçoive les résultats attendus qu'ensuite. Nous n'enregistrons pas ces réponses et ne les journalisons pas. Vous pouvez supprimer un test sur la page de la compétence.
+- **Où une compétence est proposée**, si vous la limitez. Nous gardons les noms des projets et des applications d'IA que vous choisissez pour cette compétence. Le nom d'un projet peut être celui d'un client : vous pouvez utiliser un nom court à la place. Quand votre IA demande vos compétences, elle peut aussi indiquer à Bagaj le nom du projet où vous êtes. Nous nous en servons pour choisir les compétences à proposer, nous ne l'enregistrons pas et ne le journalisons pas.
 - **Les compétences que vous importez.** Votre navigateur ouvre le ZIP ou le dossier que vous choisissez et ne nous envoie que le texte de chaque `SKILL.md`. Les autres fichiers ne nous sont jamais envoyés.
-- **Les liens que vous partagez.** Quand vous créez un lien vers certaines de vos compétences, nous gardons le lien, sa date et la version des compétences qu'il montre. Toute personne qui a le lien peut lire le nom, la description et le texte de ces compétences, sans compte. Elle ne voit ni votre nom, ni votre e-mail, ni l'état, l'historique, les vérifications, les tests ou l'image des compétences. Nous demandons aux moteurs de recherche de ne pas référencer la page.
+- **Les liens que vous partagez.** Quand vous créez un lien vers certaines de vos compétences, nous gardons le lien, sa date et la version des compétences qu'il montre. Toute personne qui a le lien peut lire le nom, la description et le texte de ces compétences, sans compte. Elle ne voit ni votre nom, ni votre e-mail, ni l'état, l'historique, les vérifications, les tests ou l'image des compétences, ni les projets et les applications d'IA auxquels elles sont limitées. Nous demandons aux moteurs de recherche de ne pas référencer la page.
 - **Vos réglages**, par exemple si les mises à jour des compétences s'appliquent automatiquement et si les citations mot pour mot sont autorisées. Nous gardons aussi la fréquence à laquelle votre IA propose un ménage de vos compétences, la date de sa dernière proposition et celle de votre dernier ménage.
 - **Les sessions de connexion.** Pour chaque session, nous enregistrons l'adresse IP et le user agent du navigateur d'où elle a été ouverte. Nous les utilisons pour vous garder connecté et protéger votre compte.
 - **Les applications d'IA connectées.** Pour chaque application que vous connectez à Bagaj (Claude, ChatGPT ou autre), nous gardons son nom, la date de connexion et la date de dernière utilisation. Nous gardons aussi les jetons d'accès qui lui permettent d'atteindre vos compétences, sous forme hachée.
@@ -43,7 +44,7 @@ Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowled
 
 ## Base légale
 
-- **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences, leur état, leurs vérifications, leurs tests et leur image, liens partagés, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
+- **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences, leur état, leurs vérifications, leurs tests, leur image et où elles sont proposées, liens partagés, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
 - **Pour assurer la sécurité du service** (adresse IP et user agent de vos sessions, journaux de requêtes). Nous avons un intérêt légitime à protéger les comptes et à repérer les pannes. Vous pouvez vous y opposer (voir « Vos droits »).
 - **Pour mesurer l'usage** (comptage des visites, événements d'usage et signalements de panne ci-dessus). Nous avons un intérêt légitime à savoir si Bagaj est utile et ce qu'il faut améliorer. Vous pouvez vous y opposer (voir « Vos droits »).
 
@@ -73,6 +74,7 @@ Les fournisseurs d'IA sont aussi américains. Quand votre agent charge une comp�
 - Votre compte, vos compétences, leur historique de versions et vos réglages sont conservés jusqu'à ce que vous les supprimiez ou que vous nous demandiez de supprimer votre compte.
 - L'état d'une compétence est conservé jusqu'à ce que vous supprimiez la compétence. Quand il est modifié ou vidé, le texte remplacé est gardé jusqu'à la modification suivante, puis effacé.
 - L'image d'une compétence est conservée jusqu'à ce que vous la remplaciez, la retiriez ou supprimiez la compétence.
+- Les projets et les applications d'IA auxquels une compétence est limitée sont conservés jusqu'à ce que vous les changiez ou que vous supprimiez la compétence.
 - Les vérifications d'une compétence sont conservées jusqu'à ce que vous supprimiez la compétence.
 - Les tests d'une compétence sont conservés jusqu'à ce que vous les supprimiez ou que vous supprimiez la compétence.
 - Un lien partagé fonctionne jusqu'à ce que vous le révoquiez. Il s'arrête alors aussitôt et il est effacé. Supprimer une compétence la retire de ses liens. Les copies ajoutées par d'autres personnes leur appartiennent, et nous ne les supprimons pas.
@@ -91,7 +93,7 @@ Selon le RGPD, vous pouvez :
 - faire corriger des données inexactes (rectification) ;
 - faire supprimer vos données (effacement) ;
 - nous demander de limiter l'usage de vos données pendant l'examen d'une demande (limitation) ;
-- recevoir vos compétences, leur état, leurs vérifications, leurs tests, leur image et vos réglages dans un format portable (portabilité). Le bouton « Export all », sur la page Skills, vous donne d'un coup le texte de toutes vos compétences ;
+- recevoir vos compétences, leur état, leurs vérifications, leurs tests, leur image, où elles sont proposées et vos réglages dans un format portable (portabilité). Le bouton « Export all », sur la page Skills, vous donne d'un coup le texte de toutes vos compétences ;
 - vous opposer à certains usages de vos données (opposition).
 
 Vous pouvez aussi nous indiquer ce qu'il doit advenir de vos données après votre décès.
@@ -102,7 +104,7 @@ Si vous estimez que nous avons mal traité vos données, vous pouvez adresser un
 
 ## Suppression de vos données
 
-Vous pouvez nous demander de supprimer votre compte à tout moment. Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leurs vérifications, leurs tests, leur image et leur historique de versions, les liens que vous avez partagés, vos réglages et vos sessions de connexion. La [page de support](support.md) explique comment faire.
+Vous pouvez nous demander de supprimer votre compte à tout moment. Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leurs vérifications, leurs tests, leur image, leur historique de versions et où elles sont proposées, les liens que vous avez partagés, vos réglages et vos sessions de connexion. La [page de support](support.md) explique comment faire.
 
 Nous pouvons conserver les données d'identification que la loi française impose aux hébergeurs de garder, pendant la durée qu'elle fixe.
 

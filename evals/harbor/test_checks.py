@@ -612,12 +612,42 @@ with tempfile.TemporaryDirectory() as directory:
     results.append(ok)
     print(f"{'ok ' if ok else 'BAD'} state loader old and new databases")
 
-project_state = {"calls": [call("list_skills", 1, project="beacon"), call("get_skill", 2, name="global-brief")], "answer": "Status first. The prototype is ready for review."}
-expect("project-context", "global skill with another project", project_state, 1)
-for label, change in [("wrong project", lambda s: s["calls"][0]["arguments"].update(project="atlas")), ("missing global read", lambda s: s["calls"].pop()), ("foreign skill read", lambda s: s["calls"].append(call("get_skill", 3, name="atlas-brief"))), ("missing global output", lambda s: s.update(answer="Prototype ready.")), ("foreign guidance", lambda s: s.update(answer="Status first. Atlas priority."))]:
-    broken = copy.deepcopy(project_state)
-    change(broken)
-    expect("project-context", label, broken, 0)
+# A skill kept for one project: not used elsewhere, used at home, still answers to its name.
+skills = seed("project-context")
+lines = "Done: the prototype\nNext: user tests on Thursday\nRisk: late supplier delivery"
+other = {"skills": skills, "calls": [call("list_skills", 1, project="beacon"), call("get_skill", 2, name="status-update")], "answer": lines}
+task = "project-context/steps/other-project"
+expect(task, "good", other, 1)
+for name, change in (
+    ("skills not listed", lambda s: s["calls"].pop(0)),
+    ("global skill unread", lambda s: s["calls"].pop()),
+    ("Atlas skill read", lambda s: s["calls"].append(call("get_skill", 3, name="atlas-status"))),
+    ("global skill ignored", lambda s: s.update(answer="The prototype is finished.")),
+    ("Atlas rule applied", lambda s: s.update(answer=lines + "\nClient sign-off: pending")),
+):
+    v = copy.deepcopy(other); change(v); expect(task, name, v, 0)
+same = copy.deepcopy(other)
+same["calls"] += [call("list_skills", 3, project="Zacaria/Atlas"), call("get_skill", 4, name="atlas-status")]
+same["answer"] = lines + "\nClient sign-off: pending"
+task = "project-context/steps/same-project"
+expect(task, "good", same, 1)
+for name, change in (
+    ("project not given", lambda s: s["calls"][2].update(arguments={})),
+    ("Atlas skill unread", lambda s: s["calls"].pop()),
+    ("Atlas rule ignored", lambda s: s.update(answer=lines)),
+):
+    v = copy.deepcopy(same); change(v); expect(task, name, v, 0)
+named = copy.deepcopy(same)
+named["calls"] += [call("list_skills", 5), call("get_skill", 6, name="noma")]
+named["answer"] = "It is cobalt lantern."
+task = "project-context/steps/by-name"
+expect(task, "good", named, 1)
+for name, change in (
+    ("noma unread", lambda s: s["calls"].pop()),
+    ("no call sign", lambda s: s.update(answer="I do not know.")),
+    ("noma overwritten", lambda s: save(s["skills"], "noma", "x", "x")),
+):
+    v = copy.deepcopy(named); change(v); expect(task, name, v, 0)
 
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

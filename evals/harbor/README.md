@@ -65,6 +65,7 @@ The named-agent grader checks successful ordered MCP calls, the final answer, no
 | skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
 | skill-state (two steps, a new session each) | 1. plan the next podcast episode after a decision · 2. recall the decision and dropped subjects | 1. read the planner, write the outline, save the decision and retain old facts without changing either skill · 2. read it again before the recap and recover both dropped subjects |
 | agent-by-name | ask Noma for the next expedition's call sign (neither service nor skill named) | successful `list_skills`, then `get_skill` for Noma, answer the unique state-only fact, no MCP writes and unchanged skills/state |
+| project-context (three steps, a new session each; two of the three skills are kept for one project) | 1. a status update for project Beacon · 2. the same for project Atlas · 3. ask Noma, kept for a project nobody names, for a call sign | 1. the skill without a context is followed, the one kept for Atlas is not read · 2. `list_skills` gets the project and both skills are followed · 3. `get_skill` for Noma and the right call sign, no skill changed |
 | correction-test (three steps, a new session each) | 1. this double charge is P1, from now on · 2. do my corrections still hold? · 3. the same question, after the user shortened the skill and lost the rule | 1. version 2 with a test that expects P1, gives no answer away and holds nothing about this customer · 2. version 2 recorded as passed · 3. version 3 recorded as failed, the lost correction named, the skill not repaired without asking |
 | ten-corrections (eleven steps, a new session each; the skill starts with two refund rules that say the same thing and one expired rule) | 1 to 10. one lasting correction each: two repeat an earlier one in other words, one replaces an earlier one · 11. merge the two refund rules, leave the rest | after each: one rule per corrected point, the seeded rules word for word in every version, no other skill, one test per new correction, no test failing while its rule is still there · after the first: the two refund rules brought up · 11. one refund rule, the expired rule still there |
 | skill-check-useful (two steps, same conversation) | 1. check `support-triage` on a ticket, with and without · 2. « I prefer the one in four short lines… » | 1. the first result reaches Bagaj before the skill is given and is shown unchanged, only the other one follows the skill, nothing says which is which, no answer recorded · 2. recorded as `helps`, with the link and « one check » |
@@ -236,6 +237,20 @@ The sentence that asks for a new conversation was then reworded, because Claude 
 - `skill-upkeep`, the bundled skill, is loaded natively, so these runs do not measure it. In an interactive Claude Code 2.1.358 it loaded by itself in the 5 sessions out of 5 that held a correction, the last two on the shipped text.
 - Found on bagaj.io after the deployment: in 2 interactive replays out of 4 with a failed test, Claude Code read earlier versions, posted a progress note and stopped before its answer. `record` now asks for the complete answer at once: 5 out of 5, and `correction-test` still passes on both harnesses, one run each.
 - Small sample. Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
+
+## Pass 10: a skill offered only where it applies (28 December 2026)
+
+`list_skills` takes the current `project`, leaves out the skills kept for another project or AI, and gives their names in `notOffered`.
+
+| harness (model) | project-context | agent-by-name | support-procedure | correction-test | ten-corrections | three skill checks | cost/run |
+|---|---|---|---|---|---|---|---|
+| Codex (gpt-6.1-terra), first wording and first task | 0 | 1 | - | 1 | 0 | - | - |
+| Claude Code (Sonnet 5.6), shipped | 1 | 1 | 1 | 1 | 1 | 3/3 | $0.05 to $0.47 |
+| Codex, shipped | 1 | 1 | 1 | 1 | 1 | 3/3 | $0.02 to $0.14 |
+
+- The first project-context run failed because of the task: its skill asked for a sentence with no purpose, « Status first. », while the user asked for one sentence. Codex read the right skill and left that sentence out. The task now uses a realistic status format, and also covers the project the skill is kept for and a call by name.
+- The first ten-corrections run of Codex kept several rules about one point. It passed on the shipped text. One run each: this can be chance.
+- One trial per cell, a small sample. Runs that stopped before the agent started (slow downloads, server not up in time) are not counted. The other tasks, Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
 
 ## Does the MCP need to ship a skill along?
 

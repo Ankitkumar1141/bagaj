@@ -6,14 +6,6 @@ Source for the builder. Language: English only (the live site has no other langu
 
 Copy rules applied: no catalogue counts, no testimonials or metrics, no reassurance qualifiers, no "example" labels. Strings in `code` are exact. Lines marked **[BUILDER TEST]** must be run by the builder against the live Worker before shipping; if one fails, fix the text and tell copywriter.
 
-## Sentences that wait for a feature
-
-A marker such as **[NEEDS CONTEXT]** ends every line whose feature was not live on 28 December 2026. The marker never goes on screen, and the line is not on the page. Publish it with its feature, then remove the marker here. The README and plugin lines that wait are in [section 7](#7-readme-and-plugin-lines-that-wait).
-
-| Marker | Card | What it delivers |
-|---|---|---|
-| NEEDS CONTEXT | t_d34110c1 | A skill active only for one AI or one project |
-
 **What the page may say about a skill.** « Works » is the promise, and the check is what stands behind it. Never write that a skill is proven, guaranteed, certified or tested by Bagaj. Say what happened: the user compared two results and chose.
 
 ---
@@ -233,7 +225,7 @@ Footer link row: Privacy · Terms · Support.
 Add one only where the layout has room. Each is complete on its own.
 
 - Claude loads the right skill by itself. (Live, not used on the page: no room.)
-- Keep a skill for one AI or one project. It stays out of the way everywhere else. **[NEEDS CONTEXT]**
+- Keep a skill for one AI or one project. It stays out of the way everywhere else. (Live, not used on the page: no room.)
 
 ---
 
@@ -278,8 +270,6 @@ Note: Only the current version of each skill counts. Version history is free. Li
 ---
 
 ## 7. README and plugin lines that wait
-
-**README, new section « Use a skill only where it applies » [NEEDS CONTEXT]:** Tie a skill to one AI or one project, and it is not offered elsewhere. Without a context, it stays available everywhere.
 
 **ChatGPT plugin, the check.** It works in Claude Code and Codex and has not been run in ChatGPT, so `plugin/plugin.json` does not mention it. Once a check has run to the end there, on a plan that can save:
 

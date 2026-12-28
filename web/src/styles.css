@@ -583,6 +583,114 @@ pre {
     opacity: 0.55;
   }
 }
+/* Where a skill is offered: one line under the heading, the editor on demand. */
+.skill-context {
+  margin: -20px 0 24px;
+}
+.skill-context-skeleton {
+  width: min(260px, 100%);
+  height: 44px;
+}
+.skill-context-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.skill-context-line p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  color: var(--paper-dim);
+}
+.skill-context-line .saved {
+  margin: 0;
+}
+.skill-context-line .saved:empty {
+  position: absolute;
+}
+/* Phones: « Saved » sits in the margin under the button instead of squeezing the line. */
+@media (max-width: 700px) {
+  .skill-context-line {
+    position: relative;
+    justify-content: space-between;
+  }
+  .skill-context-line .saved {
+    position: absolute;
+    top: 100%;
+    right: 0;
+  }
+}
+.skill-context .button,
+.skill-context .input,
+.skill-context summary {
+  min-height: 44px;
+}
+.skill-context .button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.skill-context form {
+  max-width: 760px;
+  margin-top: 12px;
+  padding: 20px;
+}
+.context-note {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--paper-dim);
+}
+.context-ais {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.context-ais legend {
+  padding: 0;
+  margin-bottom: 7px;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+.context-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.form-stack .context-chips label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+.form-stack .context-chips label:has(:checked) {
+  background: var(--ink-3);
+  border-color: var(--forest-bright);
+}
+.context-chips input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--forest-bright);
+}
+.skill-context summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--paper-dim);
+}
+.skill-context details p {
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  color: var(--paper-dim);
+}
+.context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .skeleton-title {
   width: 40%;
   height: 36px;
