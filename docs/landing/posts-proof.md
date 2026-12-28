@@ -16,7 +16,7 @@ Depuis décembre, Bagaj promet une seule chose : votre voix, dans toutes vos IA.
 
 Je change la promesse. Maintenant c'est des skills qui marchent, preuve à l'appui.
 
-**[À TOI : une ou deux phrases sur ce qui t'a fait changer d'avis.]**
+J'ai demandé à un de mes agents ce qui manquait à Bagaj pour avoir dix coups d'avance. Ranger ses skills et les donner à plusieurs IA, c'est devenu banal. Du coup je mets l'effort sur la question d'après : est-ce que le skill sert à quelque chose ?
 
 Un skill, c'est une page de consignes que ton IA lit avant une tâche. Comment tu fais un compte rendu, comment tu tries un ticket de support. Ça s'écrit vite, et en vrai rien ne te dit s'il améliore quoi que ce soit.
 
