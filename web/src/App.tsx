@@ -865,6 +865,105 @@ function SkillStateTab({
     </div>
   );
 }
+function SkillContext({ name }: { name: string }) {
+  const [values, setValues] = useState<{ projects: string; ais: string } | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setValues(null);
+    setError("");
+    api
+      .context(name)
+      .then(({ context }) => {
+        if (active)
+          setValues({ projects: context.projects.join(", "), ais: context.ais.join(", ") });
+      })
+      .catch((e) => {
+        if (active) setError(message(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [name, retry]);
+  return (
+    <section aria-labelledby="context-heading">
+      <h2 id="context-heading">Where this skill applies</h2>
+      <p className="muted">
+        Leave both empty to offer this skill everywhere. Separate names with commas. Bagaj cannot
+        detect the current project itself; project-restricted skills are offered only when the AI
+        supplies the current project to list_skills. Native skill lists cannot supply a project. AI
+        names are Claude, ChatGPT, Codex, Gemini, Copilot, or Other, based on the connected app’s
+        declared name, not verified identity.
+      </p>
+      <ErrorLine error={error} />
+      {!values && error && <Button onClick={() => setRetry((n) => n + 1)}>Try again</Button>}
+      {!values && !error && (
+        <div role="status" aria-label="Loading context" aria-busy="true">
+          <div className="skeleton" style={{ height: 40, marginBottom: 8 }} />
+          <div className="skeleton" style={{ height: 40 }} />
+        </div>
+      )}
+      {values && (
+        <form
+          className="form-stack"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setBusy(true);
+            setError("");
+            setSaved(false);
+            try {
+              const split = (value: string) =>
+                value
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+              const { context } = await api.saveContext(name, {
+                projects: split(values.projects),
+                ais: split(values.ais),
+              });
+              setValues({ projects: context.projects.join(", "), ais: context.ais.join(", ") });
+              setSaved(true);
+            } catch (e) {
+              setError(message(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Projects{" "}
+            <Input
+              disabled={busy}
+              value={values.projects}
+              onChange={(e) => {
+                setSaved(false);
+                setValues({ ...values, projects: e.target.value });
+              }}
+            />
+          </label>
+          <label>
+            AIs{" "}
+            <Input
+              disabled={busy}
+              value={values.ais}
+              onChange={(e) => {
+                setSaved(false);
+                setValues({ ...values, ais: e.target.value });
+              }}
+            />
+          </label>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save context"}
+          </Button>
+          {saved && <span role="status"> Context saved</span>}
+        </form>
+      )}
+    </section>
+  );
+}
 function SkillDetail() {
   const { name = "" } = useParams();
   const navigate = useNavigate();
@@ -1050,6 +1149,7 @@ function SkillDetail() {
           </AlertDialog.Portal>
         </AlertDialog.Root>
       </div>
+      <SkillContext key={name} name={name} />
       <div className="tab-row main-tabs" role="tablist" aria-label="Skill sections">
         {(["write", "state", "checks", "history"] as const).map((item, index, tabs) => (
           <button

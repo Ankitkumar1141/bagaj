@@ -8,11 +8,11 @@ import {
 } from "@modelcontextprotocol/server";
 import { fixture, origin } from "./helpers";
 
-async function token(f: Awaited<ReturnType<typeof fixture>>, cookie: string) {
+async function token(f: Awaited<ReturnType<typeof fixture>>, cookie: string, clientName = "Test") {
   const redirect_uri = "https://client.example/callback",
     verifier = "x".repeat(43);
   const client: any = await (
-    await f.call("/oauth/register", "POST", { client_name: "Test", redirect_uris: [redirect_uri] })
+    await f.call("/oauth/register", "POST", { client_name: clientName, redirect_uris: [redirect_uri] })
   ).json();
   const p = {
     client_id: client.client_id,
@@ -81,6 +81,85 @@ function rpc(
     },
   );
 }
+
+test("context filters both catalogs without blocking explicit reads", async (t) => {
+  const f = await fixture(t),
+    cookie = await f.account("context@example.test"),
+    auth = await token(f, cookie, "Claude Desktop"),
+    codex = await token(f, cookie, "Codex"),
+    unknown = await token(f, cookie);
+  for (const name of ["global", "project"]) {
+    const response = await f.call(
+      `/api/skills/${name}`,
+      "PUT",
+      { content: `---\nname: ${name}\ndescription: Example\n---\nBody` },
+      cookie,
+    );
+    assert.equal(response.status, 200);
+  }
+  const configured = await f.call(
+    "/api/skills/project/context",
+    "PUT",
+    { projects: ["atlas"], ais: [] },
+    cookie,
+  );
+  assert.equal(configured.status, 200, await configured.clone().text());
+  assert.equal((await f.call("/api/skills/project/context", "PUT", { projects: ["atlas"], ais: ["unknown typo"] }, cookie)).status, 400);
+  const call = async (method: string, params: Record<string, unknown> = {}) => {
+    const response = await rpc(f, auth.access_token, method, params);
+    const body: any = await response.json();
+    assert.ok(!body.error, JSON.stringify(body));
+    return body.result;
+  };
+  const names = async () => (await call("skills/list")).skills.map((s: any) => s.frontmatter.name);
+  assert.ok(!(await names()).includes("project"));
+  assert.ok((await names()).includes("global"));
+  const tools = await call("tools/call", { name: "list_skills", arguments: {} });
+  assert.ok(!tools.structuredContent.skills.some((s: any) => s.name === "project"));
+  const explicit = await call("tools/call", { name: "get_skill", arguments: { name: "project" } });
+  assert.equal(explicit.structuredContent.skill.name, "project");
+  const projectList = async (project?: string, access = auth.access_token) => {
+    const response = await rpc(f, access, "tools/call", { name: "list_skills", arguments: project ? { project } : {} });
+    const data: any = await response.json();
+    return data.result.structuredContent.skills.map((s: any) => s.name);
+  };
+  assert.ok((await projectList("atlas")).includes("project"));
+  assert.ok(!(await projectList("other")).includes("project"));
+  assert.ok((await projectList("other")).includes("global"));
+  assert.ok(!(await projectList()).includes("project"));
+  const updated = await call("tools/call", {
+    name: "set_skill_context",
+    arguments: { name: "project", projects: ["atlas"], ais: ["Claude"] },
+  });
+  assert.ok(!updated.isError, JSON.stringify(updated));
+  assert.ok((await projectList("atlas")).includes("project"));
+  assert.ok(!(await projectList("atlas", codex.access_token)).includes("project"));
+  assert.ok(!(await projectList("atlas", unknown.access_token)).includes("project"));
+  const legacy = await f.call("/mcp", "POST", {
+    jsonrpc: "2.0", id: 1, method: "tools/call",
+    params: { name: "list_skills", arguments: { project: "atlas" } },
+  }, undefined, {
+    authorization: `Bearer ${codex.access_token}`,
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": "2025-03-26",
+  });
+  assert.equal(legacy.status, 200, await legacy.clone().text());
+  const legacyBody: any = await legacy.json();
+  assert.ok(!legacyBody.result.structuredContent.skills.some((s: any) => s.name === "project"));
+  assert.ok(!(await names()).includes("project"));
+  const direct = await call("resources/read", { uri: "skill://project/SKILL.md" });
+  assert.match(direct.contents[0].text, /Body/);
+  const otherCookie = await f.account("other-context@example.test");
+  assert.equal(
+    (await f.call("/api/skills/project/context", "GET", undefined, otherCookie)).status,
+    404,
+  );
+  assert.equal(
+    (await f.call("/api/skills/project/context", "PUT", { projects: [""], ais: [] }, cookie))
+      .status,
+    400,
+  );
+});
 
 test("native skills discovery", async (t) => {
   const f = await fixture(t),

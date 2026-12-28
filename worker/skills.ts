@@ -67,7 +67,13 @@ export async function listSkills(db: D1Database, userId: string) {
         "SELECT s.name,s.description,s.version,s.updatedAt,i.updatedAt AS image FROM skills s LEFT JOIN skill_images i ON i.skillId=s.id WHERE s.userId=? ORDER BY s.updatedAt DESC",
       )
       .bind(userId)
-      .all()
+      .all<{
+        name: string;
+        description: string;
+        version: number;
+        updatedAt: number;
+        image: number | null;
+      }>()
   ).results;
 }
 export async function listNativeSkills(db: D1Database, userId: string) {
@@ -75,7 +81,7 @@ export async function listNativeSkills(db: D1Database, userId: string) {
   return (
     await db
       .prepare(
-        "SELECT name,description,content FROM skills WHERE userId=? AND name<>? AND name<>? ORDER BY updatedAt DESC LIMIT 99",
+        "SELECT name,description,content FROM skills WHERE userId=? AND name<>? AND name<>? ORDER BY updatedAt DESC",
       )
       .bind(userId, "anthropic-skills", UPKEEP)
       .all<Pick<Skill, "name" | "description" | "content">>()

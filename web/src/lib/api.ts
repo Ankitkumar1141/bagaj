@@ -199,6 +199,14 @@ export const api = {
   signOut: () => request<unknown>("/api/auth/sign-out", "POST", {}, { keepalive: true }),
   skills: () => request<{ skills: SkillSummary[] }>("/api/skills"),
   skill: (name: string) => request<{ skill: Skill & { image: number | null } }>(skillPath(name)),
+  context: (name: string) =>
+    request<{ context: { projects: string[]; ais: string[] } }>(`${skillPath(name)}/context`),
+  saveContext: (name: string, context: { projects: string[]; ais: string[] }) =>
+    request<{ context: { projects: string[]; ais: string[] } }>(
+      `${skillPath(name)}/context`,
+      "PUT",
+      context,
+    ),
   saveImage: (name: string, blob: Blob) =>
     request<{ image: number }>(`${skillPath(name)}/image`, "PUT", blob),
   removeImage: (name: string) => request<{ ok: true }>(`${skillPath(name)}/image`, "DELETE"),

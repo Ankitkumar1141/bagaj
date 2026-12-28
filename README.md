@@ -63,6 +63,10 @@ Import skills from a ZIP, a folder or a public GitHub repository, with a preview
 
 Pick the skills and send the link. The other person reads them and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
 
+### Choose where a skill is offered
+
+On a skill's page, name the projects and AIs where it applies, or leave both empty to offer it everywhere. The AI supplies the current project to `list_skills` for each task; native skill lists cannot supply one and hide project-restricted skills. AI filters use the OAuth client’s declared name (Claude, ChatGPT, Codex, Gemini, Copilot, or Other), not a verified identity or access control. You can still ask for a skill explicitly by name even when it is not offered. Share links never include contexts.
+
 ### One URL for every AI
 
 Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI. Claude loads them by itself, through the MCP Skills extension.

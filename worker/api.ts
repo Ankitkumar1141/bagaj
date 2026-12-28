@@ -1,4 +1,5 @@
 import type { Env } from "./index";
+import { getContext, saveContext } from "./context";
 import { track } from "./analytics";
 import { addGrant, isAdmin, listGrants, removeGrant } from "./admin";
 import { billingAction, billingUsage } from "./billing";
@@ -181,6 +182,18 @@ export async function handleApi(
     if (testMatch && method === "DELETE") {
       await deleteTest(env.DB, user.id, decodeURIComponent(testMatch[1]), Number(testMatch[2]));
       return Response.json({ ok: true });
+    }
+    const contextMatch = path.match(/^\/api\/skills\/([^/]+)\/context$/);
+    if (contextMatch) {
+      const name = decodeURIComponent(contextMatch[1]);
+      if (method === "GET")
+        return Response.json({ context: await getContext(env.DB, user.id, name) });
+      if (method === "PUT") {
+        const data = await objectBody(request);
+        return Response.json({
+          context: await saveContext(env.DB, user.id, name, data.projects, data.ais),
+        });
+      }
     }
     const stateMatch = path.match(/^\/api\/skills\/([^/]+)\/state$/);
     if (stateMatch) {

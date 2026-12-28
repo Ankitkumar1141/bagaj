@@ -350,9 +350,12 @@ export async function handleOAuth(request: Request, env: Env) {
         await server.close();
       }
     } else {
-      res = await createMcpHandler(() => makeServer(env, grant.userId, aiTool(grant.clientName)), {
-        legacy: "reject",
-      }).fetch(request, { parsedBody });
+      res = await createMcpHandler(
+        () => makeServer(env, grant.userId, aiTool(grant.clientName)),
+        {
+          legacy: "reject",
+        },
+      ).fetch(request, { parsedBody });
     }
     const responseHeaders = new Headers(res.headers);
     for (const [k, v] of Object.entries(headers)) responseHeaders.set(k, v);

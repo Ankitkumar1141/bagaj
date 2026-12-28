@@ -147,6 +147,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     ["list_skills", "List skills", read],
     ["save_skill", "Save a skill", write],
     ["save_state", "Save a skill's state", { ...read, readOnlyHint: false }],
+    ["set_skill_context", "Set where a skill applies", { ...read, readOnlyHint: false }],
     ["skill_check", "Check a skill", write],
     ["skill_cleanup", "Clean up skills", { ...read, readOnlyHint: false }],
     ["skill_test", "Replay a skill's tests", { ...read, readOnlyHint: false }],

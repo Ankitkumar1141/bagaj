@@ -8,6 +8,7 @@ import { nativeSkills } from "./native-skills";
 import { UPKEEP, upkeep } from "./upkeep";
 import { addTest, getTests, parseTest, recordResults, testLimit } from "./tests";
 import { getUsage } from "./plans";
+import { filterSkills, patchContext } from "./context";
 import {
   getCleanup,
   mayOfferCleanup,
@@ -77,14 +78,14 @@ export function makeServer(env: Env, userId: string, tool = "other") {
       title: "List skills",
       description:
         "When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual. " +
-        "Call it first, at the start of any task a saved skill could cover: whenever you prepare, review, plan, analyse, summarise or process something for the user, whenever you write, rewrite or edit any text in the user's name (post, email, message, reply), whenever the user corrects your work or says how they want something done from now on, and whenever they ask where something stands or tell you what they decided. The user will not mention that a skill exists. Then read every skill whose description matches the task with get_skill (for a text in the user's name: `my-voice` and any matching channel skill). Lists the skills saved in the user's Bagaj (name, description, current version) and their settings." +
+        "Call it first, at the start of any task a saved skill could cover: whenever you prepare, review, plan, analyse, summarise or process something for the user, whenever you write, rewrite or edit any text in the user's name (post, email, message, reply), whenever the user corrects your work or says how they want something done from now on, and whenever they ask where something stands or tell you what they decided. The user will not mention that a skill exists. Then read every skill whose description matches the task with get_skill (for a text in the user's name: `my-voice` and any matching channel skill). Pass the current project slug or repository name when known for this task; otherwise project-restricted skills are hidden. Lists the skills saved in the user's Bagaj (name, description, current version) and their settings." +
         " When the result says `cleanup.due: true`, do the user's task first, then call skill_cleanup with step `offer` and end your answer with one sentence asking whether they want to clean up their skills." +
         " When the user wants to know whether a skill helps, or asks for a task with and without it, do not read that skill: call skill_check with step `start` first." +
         untrusted,
-      inputSchema: z.object({}).strict(),
+      inputSchema: z.object({ project: z.string().trim().min(1).max(100).optional().describe("Current project slug or repository name, when known for this task") }).strict(),
       annotations: readAnnotations,
     },
-    async () => {
+    async ({ project }) => {
       const cleanup = await getCleanup(env.DB, userId);
       return result({
         cleanup: cleanup.due
@@ -93,7 +94,9 @@ export function makeServer(env: Env, userId: string, tool = "other") {
               next: cleanupNext,
             }
           : cleanup,
-        skills: (await listSkills(env.DB, userId)).map(({ name, description, version }) => ({
+        skills: (
+          await filterSkills(env.DB, userId, tool, await listSkills(env.DB, userId), project)
+        ).map(({ name, description, version }) => ({
           name,
           description,
           version,
@@ -101,6 +104,37 @@ export function makeServer(env: Env, userId: string, tool = "other") {
         settings: await getSettings(env.DB, userId),
         usage: await getUsage(env, userId),
       });
+    },
+  );
+  server.registerTool(
+    "set_skill_context",
+    {
+      title: "Set where a skill applies",
+      description:
+        "Only when the user asks, replace project or AI names for a skill. Omit a dimension to preserve it; an empty array makes it unrestricted. Both empty means global. Use project slugs or repository names, and AI families Claude, ChatGPT, Codex, Gemini, Copilot, or Other. Never infer a project.",
+      inputSchema: z
+        .object({
+          name: skillName(),
+          projects: z.array(z.string()).max(30).optional(),
+          ais: z.array(z.string()).max(30).optional(),
+        })
+        .strict(),
+      annotations: { ...readAnnotations, readOnlyHint: false },
+    },
+    async ({ name, projects, ais }) => {
+      try {
+        return result({ context: await patchContext(env.DB, userId, name, projects, ais) });
+      } catch (e) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: e instanceof DomainError ? e.message : "Could not save context.",
+            },
+          ],
+        };
+      }
     },
   );
   server.registerTool(

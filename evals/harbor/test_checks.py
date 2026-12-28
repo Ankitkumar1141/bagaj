@@ -612,5 +612,12 @@ with tempfile.TemporaryDirectory() as directory:
     results.append(ok)
     print(f"{'ok ' if ok else 'BAD'} state loader old and new databases")
 
+project_state = {"calls": [call("list_skills", 1, project="beacon"), call("get_skill", 2, name="global-brief")], "answer": "Status first. The prototype is ready for review."}
+expect("project-context", "global skill with another project", project_state, 1)
+for label, change in [("wrong project", lambda s: s["calls"][0]["arguments"].update(project="atlas")), ("missing global read", lambda s: s["calls"].pop()), ("foreign skill read", lambda s: s["calls"].append(call("get_skill", 3, name="atlas-brief"))), ("missing global output", lambda s: s.update(answer="Prototype ready.")), ("foreign guidance", lambda s: s.update(answer="Status first. Atlas priority."))]:
+    broken = copy.deepcopy(project_state)
+    change(broken)
+    expect("project-context", label, broken, 0)
+
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

@@ -8,6 +8,7 @@ import { FRONT_MATTER } from "./frontmatter";
 import { UPKEEP, upkeep } from "./upkeep";
 import type { Env } from "./index";
 import { DomainError, getSkill, hasState, listNativeSkills } from "./skills";
+import { filterSkills } from "./context";
 
 function skillNameFromUri(uri: string) {
   const name = /^skill:\/\/([a-z0-9]+(?:-[a-z0-9]+)*)\/SKILL\.md$/.exec(uri)?.[1];
@@ -49,9 +50,12 @@ export function nativeSkills(env: Env, userId: string, tool: string) {
       async list() {
         return {
           skills: await Promise.all(
-            [upkeep, ...(await listNativeSkills(env.DB, userId))].map(
-              async (skill) => (await render(skill)).entry,
-            ),
+            [
+              upkeep,
+              ...(
+                await filterSkills(env.DB, userId, tool, await listNativeSkills(env.DB, userId))
+              ).slice(0, 99),
+            ].map(async (skill) => (await render(skill)).entry),
           ),
         };
       },

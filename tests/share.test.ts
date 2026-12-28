@@ -24,6 +24,17 @@ test("shared snapshots expose only selected content, survive edits, and can be i
     a,
   );
   await f.call("/api/skills/alpha", "PUT", { content: shared, note: "note-private-marker" }, a);
+  assert.equal(
+    (
+      await f.call(
+        "/api/skills/alpha/context",
+        "PUT",
+        { projects: ["context-private-marker"], ais: ["Claude"] },
+        a,
+      )
+    ).status,
+    200,
+  );
   await f.call("/api/skills/other", "PUT", { content: text("other", "other-private-marker") }, a);
   assert.equal(
     (
@@ -75,6 +86,8 @@ test("shared snapshots expose only selected content, survive edits, and can be i
     skill.id,
     "check-private-marker",
     "tool-private-marker",
+    "context-private-marker",
+    '"ais"',
   ])
     assert.ok(!raw.includes(marker), marker);
   assert.deepEqual(JSON.parse(raw), {

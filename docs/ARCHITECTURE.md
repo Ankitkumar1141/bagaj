@@ -51,11 +51,16 @@ A new D1 call or Cloudflare binding used in `worker/` must also work here: `npm 
 - `skill_versions (skillId, version, content, source, note, createdAt)`, primary key `(skillId, version)`. `source` is `mcp` or `web`. Every saved version keeps its full text.
 - `skill_tests (skillId, number, situation, expected, createdAt)` and `skill_test_results (skillId, number, version, passed, tool, checkedAt)`, deleted with the skill: the corrections kept as tests, and one outcome per test and skill version (see [Skill tests](#skill-tests)).
 - `skill_states (skillId, content, previous, revision, updatedAt)`, primary key `skillId`, deleted with the skill: where things stand for a skill (see [Skill state](#skill-state)). `previous` is the text the last save replaced, `''` when there is none.
+- `skill_contexts` stores the optional project and AI names for each skill. Empty dimensions match everywhere, while populated dimensions must both match case-insensitively. Context is not part of a skill or a share snapshot.
 - `skill_images (skillId, type, data, updatedAt)`, primary key `skillId`, deleted with the skill: the optional image of a skill (see [Skill image](#skill-image)).
 - `settings (userId, updateMode, excerpts, cleanupFrequency, cleanupDoneAt, cleanupOfferedAt)`: `updateMode` is `auto` (default) or `confirm`; `excerpts` is 0 (default) or 1; `cleanupFrequency` is `off`, `weekly` or `monthly` (default); the two dates are the last clean-up and the last offer (see [Skill clean-up](#skill-clean-up)).
 - `oauth_clients`, `oauth_codes`, `oauth_tokens`: only SHA-256 hashes of codes and tokens are stored.
 
 Times are epoch milliseconds.
+
+## Context activation
+
+`GET/PUT /api/skills/:name/context` reads or replaces `{projects: string[], ais: string[]}`. Both empty means global. `set_skill_context` updates these on request. `list_skills` accepts an optional per-call project; native lists hide project-restricted skills. AI family comes from the OAuth client's declared name (Claude, ChatGPT, Codex, Gemini, Copilot, or Other); it is not verified identity or access control. Named reads still work. Context is not shared in snapshots.
 
 ## Billing
 

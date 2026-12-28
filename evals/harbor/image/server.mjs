@@ -75,6 +75,8 @@ if (fresh) {
           "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) VALUES(?,?,?,'web',NULL,?)",
         )
         .bind(id, i + 1, content, created)),
+      ...(skill.context ? [db.prepare("INSERT INTO skill_contexts(skillId,projects,ais) VALUES(?,?,?)")
+        .bind(id, JSON.stringify(skill.context.projects ?? []), JSON.stringify(skill.context.ais ?? []))] : []),
       ...(skill.state !== undefined ? [db
         .prepare("INSERT INTO skill_states(skillId,content,previous,revision,updatedAt) VALUES(?,?,'',1,?)")
         .bind(id, skill.state, created)] : []),

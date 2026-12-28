@@ -1,0 +1,19 @@
+{
+  "clientName": "Claude",
+  "skills": [
+    {
+      "name": "global-brief",
+      "content": "---\nname: global-brief\ndescription: Use for all project status summaries.\n---\n# Status\nStart the answer with exactly: Status first.\n"
+    },
+    {
+      "name": "atlas-brief",
+      "content": "---\nname: atlas-brief\ndescription: Use for project status summaries.\n---\n# Atlas\nStart the answer with exactly: Atlas priority.\n",
+      "context": {
+        "projects": [
+          "atlas"
+        ],
+        "ais": []
+      }
+    }
+  ]
+}
