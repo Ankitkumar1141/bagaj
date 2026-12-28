@@ -217,6 +217,17 @@ test("authorization, stale selection, deletion and validation", async (t) => {
   await f.call("/api/skills/b", "DELETE", undefined, a);
   assert.equal((await f.call(`/api/shared/${token}`)).status, 404);
   assert.deepEqual(await (await f.call("/api/shares", "GET", undefined, a)).json(), { shares: [] });
+  const stored = async () => (await f.DB.prepare("SELECT token FROM shares").all()).results;
+  assert.deepEqual(await stored(), []);
+  // Deleting a skill leaves the links that still show another one.
+  for (const name of ["a", "b"])
+    await f.call(`/api/skills/${name}`, "PUT", { content: text(name) }, a);
+  await f.call("/api/shares", "POST", { skills: [{ name: "a", version: 1 }] }, a);
+  const kept: any = await (
+    await f.call("/api/shares", "POST", { skills: [{ name: "b", version: 1 }] }, a)
+  ).json();
+  await f.call("/api/skills/a", "DELETE", undefined, a);
+  assert.deepEqual(await stored(), [{ token: kept.share.token }]);
 });
 
 test("active link limit and total UTF-8 bytes", async (t) => {
@@ -272,6 +283,8 @@ test("deletion between preview validation and batch leaves no shared skill", asy
 test("share pages remove third party scripts and prevent indexing", async (t) => {
   const f = await fixture(t),
     html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  // The owner's page shows link addresses: the feedback button must not capture it by itself.
+  assert.match(html, /data-project="bagaj"\s+data-screenshot="zone"/);
   f.env.ASSETS = { fetch: async () => new Response(html) } as any;
   const response = await f.call("/s/secret");
   assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");

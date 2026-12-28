@@ -305,10 +305,15 @@ export async function saveSkill(
   throw new DomainError(409, "conflict", "The skill changed concurrently. Please retry.");
 }
 export async function deleteSkill(db: D1Database, userId: string, name: string) {
-  const result = await db
-    .prepare("DELETE FROM skills WHERE userId=? AND name=?")
-    .bind(userId, name)
-    .run();
+  const [result] = await db.batch([
+    db.prepare("DELETE FROM skills WHERE userId=? AND name=?").bind(userId, name),
+    // A share link goes with its last skill.
+    db
+      .prepare(
+        "DELETE FROM shares WHERE userId=? AND NOT EXISTS (SELECT 1 FROM share_skills ss WHERE ss.token=shares.token)",
+      )
+      .bind(userId),
+  ]);
   if (!result.meta.changes) return missing();
 }
 export async function listVersions(db: D1Database, userId: string, name: string) {

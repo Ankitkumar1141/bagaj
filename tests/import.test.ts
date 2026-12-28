@@ -316,8 +316,8 @@ test("contacts are searched quickly in hostile texts", () => {
 
 test("invisible characters are written out, emoji are left alone", () => {
   assert.equal(
-    visible("a\u202Eb\u200Bc\u00ADd\uFEFF\u2066\u{E0041}"),
-    "a[U+202E]b[U+200B]c[U+00AD]d[U+FEFF][U+2066][U+E0041]",
+    visible("a\u202Eb\u200Bc\u00ADd\uFEFF\u2066\u{E0041}\u3164\u{E0100}\u{E01EF}"),
+    "a[U+202E]b[U+200B]c[U+00AD]d[U+FEFF][U+2066][U+E0041][U+3164][U+E0100][U+E01EF]",
   );
   const plain = "👩\u200D💻 ❤\uFE0F می\u200Cخواهم\n\t<!-- x -->";
   assert.equal(visible(plain), plain);

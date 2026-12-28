@@ -1954,7 +1954,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/authorize" element={<Authorize />} />
-        <Route path="/s/:token" element={<Shared />} />
+        {/* The Worker removes the third-party scripts from /s/ only, not from /S/. */}
+        <Route path="/s/:token" caseSensitive element={<Shared />} />
         <Route
           path="/share"
           element={

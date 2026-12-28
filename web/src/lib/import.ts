@@ -59,9 +59,9 @@ export function findContacts(text: string): { line: number; kind: "email" | "pho
   });
 }
 
-// Not U+200C, U+200D or variation selectors: emoji and several scripts need them.
+// Not U+200C, U+200D or U+FE00 to U+FE0F: emoji and several scripts need them.
 const HIDDEN =
-  /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+  /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
 
 /** The text with its invisible characters written out, for reading only: they can carry instructions. */
 export const visible = (text: string) =>
