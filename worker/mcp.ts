@@ -321,7 +321,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
         const passed = results.length - failed.length;
         const url = `${env.APP_ORIGIN}/skills/${encodeURIComponent(name)}?tab=checks`;
         const message = failed.length
-          ? `v${version}: ${failed.length} of ${results.length} tests failed: ${failed.map((t) => `test ${t.test} (${t.situation} Expected: ${t.expected})`).join("; ")}. Tell the user which corrected mistake can come back, with this link: ${url} When the skill lost or weakened the rule, quote the exact change that brings it back and ask whether to save it. When the user has changed their mind since, the test is out of date: they can delete it on that page. Do not change the skill before they answer.`
+          ? `v${version}: ${failed.length} of ${results.length} tests failed: ${failed.map((t) => `test ${t.test} (${t.situation} Expected: ${t.expected})`).join("; ")}. Write your complete answer now, without reading earlier versions: this result and the current text are enough. Tell the user which corrected mistake can come back, with this link: ${url} When the skill lost or weakened the rule, quote the exact change that brings it back and ask whether to save it. When the user has changed their mind since, the test is out of date: they can delete it on that page. Do not change the skill before they answer.`
           : `v${version}: ${results.length === 1 ? "the test passed" : `all ${results.length} tests passed`}. Tell the user in one sentence, with this link: ${url}`;
         return result({ version, passed, failed, url, message });
       } catch (e) {

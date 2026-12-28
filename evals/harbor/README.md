@@ -234,6 +234,7 @@ The sentence that asks for a new conversation was then reworded, because Claude 
 - A test that expects a rule the user has since replaced keeps failing until they delete it. Claude Code said each time that it was out of date, with the link. Codex, whose skill allows nothing outside four lines, sometimes said nothing in the session that replaced the rule; in a later one of the shipped run it asked whether to bring the old rule back. It changed nothing without a yes.
 - Regression on the shipped text, one run each on both harnesses: the nine older tasks 18/18 and the three skill checks 6/6.
 - `skill-upkeep`, the bundled skill, is loaded natively, so these runs do not measure it. In an interactive Claude Code 2.1.358 it loaded by itself in the 5 sessions out of 5 that held a correction, the last two on the shipped text.
+- Found on bagaj.io after the deployment: in 2 interactive replays out of 4 with a failed test, Claude Code read earlier versions, posted a progress note and stopped before its answer. `record` now asks for the complete answer at once: 5 out of 5, and `correction-test` still passes on both harnesses, one run each.
 - Small sample. Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
 
 ## Does the MCP need to ship a skill along?
