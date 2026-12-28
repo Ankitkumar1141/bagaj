@@ -193,7 +193,7 @@ export function How() {
       <Scene
         number="03"
         title="Correct it once, it stays in the skill"
-        description="When you correct a result, your AI updates the skill and shows you the diff. Every version is kept, so you can go back."
+        description="When you correct a result, your AI updates the skill and shows you the diff. Every version is kept, so you can go back. The correction can also become a test that your AI replays on the next version."
       >
         <div className="visual-shell">
           <div className="chat-bubble correction">

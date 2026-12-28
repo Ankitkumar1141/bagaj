@@ -8,11 +8,10 @@ Copy rules applied: no catalogue counts, no testimonials or metrics, no reassura
 
 ## Sentences that wait for a feature
 
-A marker such as **[NEEDS TESTS]** ends every line whose feature was not live on 28 December 2026. The marker never goes on screen, and the line is not on the page. Publish it with its feature, then remove the marker here. The README and plugin lines that wait are in [section 7](#7-readme-and-plugin-lines-that-wait).
+A marker such as **[NEEDS SHARE]** ends every line whose feature was not live on 28 December 2026. The marker never goes on screen, and the line is not on the page. Publish it with its feature, then remove the marker here. The README and plugin lines that wait are in [section 7](#7-readme-and-plugin-lines-that-wait).
 
 | Marker | Card | What it delivers |
 |---|---|---|
-| NEEDS TESTS | t_fb61d7a9 | A correction saved as a test |
 | NEEDS SHARE | t_470e8cd5 | Sharing by link |
 | NEEDS CONTEXT | t_d34110c1 | A skill active only for one AI or one project |
 
@@ -67,7 +66,7 @@ Your AI does a real task without the skill, then with it. You choose between A a
 
 ### 2.3 Correct it once, it stays in the skill
 When you correct a result, your AI updates the skill and shows you the diff. Every version is kept, so you can go back.
-Extra sentence: The correction can also become a test that your AI replays on the next version. **[NEEDS TESTS]**
+Extra sentence: The correction can also become a test that your AI replays on the next version.
 *Visual:* the current real diff block and the History tab.
 
 ---
@@ -279,10 +278,6 @@ Note: Only the current version of each skill counts. Version history is free. Li
 ---
 
 ## 7. README and plugin lines that wait
-
-**README, under « Every change is a version you can read » [NEEDS TESTS]:** A correction can also become a test: the situation and the result you expect. Your AI replays the tests on a later version, and the skill's page shows which ones pass.
-
-**README, under « Skills that stay short » [NEEDS TESTS]:** A skill supplied with Bagaj does the same work at each correction, and asks before it removes or merges anything.
 
 **README, new section « Share a skill with a link » [NEEDS SHARE]:** Pick the skills and send the link. The other person reads them and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
 

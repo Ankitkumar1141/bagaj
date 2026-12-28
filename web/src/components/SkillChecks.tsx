@@ -42,7 +42,9 @@ export function ChecksBadge({ data, error, onClick }: Props & { onClick: () => v
     <button type="button" className="badge checks-badge" onClick={onClick}>
       {labels[status]}
       {status !== "not_checked" && ` · ${checks} ${checks === 1 ? "check" : "checks"}`}
-      {failed > 0 && ` · ${failed} ${failed === 1 ? "test" : "tests"} failed`}
+      {failed > 0 && (
+        <span className="danger-text">{` · ${failed} ${failed === 1 ? "test" : "tests"} failed`}</span>
+      )}
     </button>
   );
 }

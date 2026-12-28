@@ -47,13 +47,13 @@ Explain how you do a task, or send a few examples. Your AI writes the skill in p
 
 ### Every change is a version you can read
 
-Correct your AI once (« sign my client emails Maya · Atelier Terre ») and it updates the skill. Each save becomes a version with its note and a line-by-line diff of what changed.
+Correct your AI once (« sign my client emails Maya · Atelier Terre ») and it updates the skill. Each save becomes a version with its note and a line-by-line diff of what changed. A correction can also become a test: the situation and the result you expect. Your AI replays the tests on a later version, and the skill's page shows which ones pass.
 
 <img src="docs/img/feature-history.png" alt="History tab showing version 2 of my-voice-client-email with the new sign-off as a diff" width="100%">
 
 ### Skills that stay short
 
-Once a month, or after ten corrections, your AI offers to clean up: rules that repeat, contradict each other or no longer apply. Only what you accept is saved.
+Once a month, or after ten corrections, your AI offers to clean up: rules that repeat, contradict each other or no longer apply. Only what you accept is saved. A skill supplied with Bagaj does the same work at each correction, and asks before it removes or merges anything.
 
 ### Bring your skills in, take them out
 
