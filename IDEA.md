@@ -58,6 +58,19 @@ Stack is Node / React
 31. **Sign-ups close after the first account of a self-hosted copy**, by email and with Google. A setting reopens them (`SIGNUPS_OPEN`). bagaj.io stays open to everyone.
     Agent's choice, open to change: the owner sets a new password with a command (`docs/self-host.md`), because Bagaj sends no email and a forgotten password would lock them out for good.
 
+## Decisions (28 December 2026)
+
+32. **New promise: skills that work, with the proof.** It replaces « your voice, in every AI you use ». The voice stays as one example among others. The proof is claimed in public only once a user can run it (decision 35).
+33. **Skills load natively through the MCP Skills extension**, next to the existing tools, which stay for the AIs that do not support it. [Claude's requirements](https://claude.com/docs/connectors/building/skills).
+34. **Import and export.** Bring existing skills in at once, take all of them out at any time. Agent's choice: import from a ZIP, a folder or a public GitHub repository; export as a ZIP of `<name>/SKILL.md`. Bagaj still stores one text per skill: files next to a `SKILL.md` (scripts, templates) are listed as not imported, never dropped silently.
+35. **Proof of usefulness: the same task with and without the skill.** The user's AI does both, Bagaj runs no model (decision 1). Agent's choice: the version without comes first, before the AI reads the skill; the user then picks between A and B without being told which is which; Bagaj keeps the verdict, the skill version, the AI and the date, never the two texts. A skill that does not help is shown as such.
+36. **A correction becomes a test**, so a corrected mistake does not come back. Tests are cases with an expected result, kept next to the skill and replayed by the user's AI. They hold no personal data.
+37. **A skill bundled with Bagaj keeps the others clean as they are used.** It completes the periodic clean-up of decision 22 and changes its « not a separate skill » point: agents did not open a skill installed separately, but decision 33 now lets Bagaj serve one natively. The tool descriptions keep the essential rules for the other AIs. The user's yes is still required to remove or merge anything.
+38. **Sharing by link.** The user picks skills and gets a link; the other person reads them and adds their own copy. Agent's choice: the link serves the version chosen when sharing, can be revoked, and never includes the state, history, tests or image. This is not the paid team offer (decision 27): no approval, no access levels, no shared part.
+39. **Activation by context.** The user says where a skill applies (an AI, a project); elsewhere it is not offered. Agent's choice: a skill without a context stays available everywhere.
+
+    Build order: 33, 34, 35, 36 with 37, 38, 39. Not selected for now: files attached to skills, replay at each new AI model, usage log, team features.
+
 ## Roadmap (not validated, no work started)
 
 - **Open core for Business:** team features (shared brand voice, SSO, admin) in an `ee/` folder under a commercial licence, built when a real team asks for them.
