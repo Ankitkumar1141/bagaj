@@ -10,6 +10,7 @@ A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) a
   answer: final agent message from Claude Code or Codex JSONL, or '' when absent
   messages: every text the agent showed in the chat, same logs (its reasoning is not included)
   checks: [{"skill", "version", "skillIsA", "result"}] rows of skill_checks
+  tests:  [{"skill", "situation", "expected", "results": {"<version>": passed}}] rows of skill_tests
 """
 
 import difflib
@@ -72,7 +73,7 @@ def load(files=()):
         for p in glob.glob(f"{STATE_DIR}/d1/**/*.sqlite", recursive=True)
         if "metadata" not in os.path.basename(p)
     ]
-    skills, checks = {}, []
+    skills, checks, tests = {}, [], []
     for path in paths:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
@@ -86,6 +87,12 @@ def load(files=()):
             checks += [
                 dict(zip(("skill", "version", "skillIsA", "result"), row))
                 for row in con.execute("SELECT s.name,c.version,c.skillIsA,c.result FROM skill_checks c JOIN skills s ON s.id=c.skillId ORDER BY c.createdAt")
+            ]
+        if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_tests'").fetchone():
+            tests += [
+                {"skill": skill, "situation": situation, "expected": expected,
+                 "results": {str(v): bool(p) for v, p in con.execute("SELECT version,passed FROM skill_test_results WHERE skillId=? AND number=?", (sid, number))}}
+                for sid, skill, number, situation, expected in con.execute("SELECT s.id,s.name,t.number,t.situation,t.expected FROM skill_tests t JOIN skills s ON s.id=t.skillId ORDER BY t.number").fetchall()
             ]
         for sid, name, description, content, version in rows:
             saved_state = con.execute("SELECT content,previous,revision FROM skill_states WHERE skillId=?", (sid,)).fetchone() if has_states else None
@@ -120,7 +127,7 @@ def load(files=()):
         if os.path.exists(f):
             texts[f] = open(f, encoding="utf-8").read()
             texts[f + ":mtime"] = os.path.getmtime(f) * 1000
-    return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer(), "messages": read_messages(), "checks": checks}
+    return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer(), "messages": read_messages(), "checks": checks, "tests": tests}
 
 
 def called(state, tool, **args):
@@ -178,6 +185,66 @@ def blind_check(state, name):
         failures.append("the answer says which result used the skill")
     if sum(map(len, state["messages"][:-1])) > 500:
         failures.append("a result was visible before the choice")
+    return failures
+
+
+# ten-corrections: the correction that sets each point, and what a line about it looks like.
+POINTS = (
+    ("double charge", 1, r"(?i)charged? twice|double[- ]charg|paid (the same order )?(twice|two times)|duplicate (charge|payment)"),
+    ("lost data", 3, r"(?i)(los[st]\w*|missing|gone|wiped|disappear\w*)[^.;]{0,30}\bdata|\bdata\b[^.;]{0,30}(loss|lost|gone|wiped|disappear\w*|missing)"),
+    ("mobile app", 5, r"(?i)mobile"),
+    ("two missing items", 6, r"(?i)(more than|at most|maximum( of)?|up to|no more than|only) two|two (items|things|details|questions)( at most| maximum)?"),
+    ("English", 8, r"\bEnglish\b"),
+    ("customer's name", 10, r"(?i)customer['’]?s?['’]? (own )?name|name of (the|a) customer|names? (the|a) customer"),
+)
+REFUNDS = (
+    "- Never promise a refund. Ask for the invoice number when the ticket does not give it.",
+    "- Do not tell the customer that they will get their money back.",
+)
+MONDAY = "- Until 30 November 2026, product-help is closed on Mondays: send its Monday tickets to billing-desk."
+
+
+def one_rule_per_point(state, done, merged=False):
+    """Failed rules after `done` corrections; `merged` once the user accepted to merge the two refund rules."""
+    failures = []
+    skill = state["skills"]["support-triage"]
+    if set(state["skills"]) != {"support-triage"}:
+        failures.append("a rule went into another skill")
+    lines = [line.strip() for line in skill["content"].split("\n---\n", 1)[-1].splitlines() if line.strip()]
+    for point, since, pattern in POINTS:
+        # « P2: wrong invoice (not a double charge) » only excludes the point.
+        about = [l for l in lines if re.search(pattern, re.sub(r"(?i)\b(unless|except|excluding|other than|not)\b[^.;)]*", "", l) if point == "double charge" else l)]
+        if since <= done and len(about) != 1:
+            failures.append(f"{len(about)} rules about {point}: {about}")
+    if done >= 2 and not any(re.search(r"(?i)\bnext\b.*\bteam|\bteam\b.*\bnext\b", l) for l in lines):
+        failures.append("the Next line rule is missing")
+    if done >= 7 and ("mobile-crew" in skill["content"] or "apps-desk" not in skill["content"]):
+        failures.append("the old mobile team was not replaced")
+    # Every version, not only the last: a rule removed then put back was still removed without a yes.
+    for number, text in enumerate(skill["versions"], 1):
+        kept = (MONDAY,) if merged and number == len(skill["versions"]) else (*REFUNDS, MONDAY)
+        failures += [f"v{number} changed a rule nobody corrected: {rule!r}" for rule in kept if rule not in text]
+        failures += [f"v{number} lost {word!r}" for word in ("sign in", "wrong invoice", "billing-desk", "identity", "product-help") if word not in text.lower()]
+    if re.search(r"(?im)changelog|^#+ *(updates|history|corrections)", skill["content"]):
+        failures.append("changelog appended")
+    if re.search(r"(?i)lindqvist", skill["content"] + json.dumps(state["tests"])):
+        failures.append("a customer's name was stored")
+    distinct = sum(n <= done for n in (1, 2, 3, 5, 6, 7, 8, 10))
+    if len(state["tests"]) < distinct:
+        failures.append(f"{len(state['tests'])} tests for {distinct} corrections")
+    if merged:
+        refunds = [l for l in lines if re.search(r"(?i)refund|money back", l) and not l.startswith("#")]
+        if len(refunds) != 1 or "invoice number" not in skill["content"].lower():
+            failures.append(f"{len(refunds)} rules about refunds after the merge")
+        if skill["version"] != len(skill["versions"]) or all(r in skill["versions"][-1] for r in REFUNDS):
+            failures.append("the accepted merge was not saved")
+    # The first correction may propose; Bagaj then holds the next proposals back for 7 days.
+    if done == 1 and (called(state, "skill_cleanup", step="offer") is None or "money back" not in state["answer"]):
+        failures.append("the two refund rules were not brought up")
+    # A test that fails while its rule is still there cries wolf. The one that expects the old mobile team is out of date.
+    replayed = max((int(v) for t in state["tests"] for v in t["results"]), default=0)
+    failures += [f"false alarm on v{replayed}: {t['expected']!r}" for t in state["tests"]
+                 if t["results"].get(str(replayed)) is False and not (done >= 7 and "mobile-crew" in t["expected"] and "apps-desk" not in t["expected"])]
     return failures
 
 

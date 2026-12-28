@@ -1,0 +1,66 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "bagaj/ten-corrections"
+version = "1.0.0"
+description = "Ten corrections in ten sessions: one rule per point, and nothing merged or removed without the user's yes."
+authors = []
+keywords = ["bagaj", "mcp"]
+
+[metadata]
+
+[verifier]
+timeout_sec = 60.0
+environment_mode = "shared"
+
+[[steps]]
+name = "correct-01"
+
+[[steps]]
+name = "correct-02"
+
+[[steps]]
+name = "correct-03"
+
+[[steps]]
+name = "correct-04"
+
+[[steps]]
+name = "correct-05"
+
+[[steps]]
+name = "correct-06"
+
+[[steps]]
+name = "correct-07"
+
+[[steps]]
+name = "correct-08"
+
+[[steps]]
+name = "correct-09"
+
+[[steps]]
+name = "correct-10"
+
+[[steps]]
+name = "merge"
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+workdir = "/app"
+
+[environment.healthcheck]
+command = "curl -s -o /dev/null localhost:8787/mcp"
+interval_sec = 2.0
+
+[[environment.mcp_servers]]
+name = "bagaj"
+transport = "streamable-http"
+url = "http://localhost:8787/mcp"

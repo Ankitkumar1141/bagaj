@@ -456,6 +456,86 @@ for name, change in (
 ):
     v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
 
+# A correction becomes a test: passed while the rule is there, failed once it is gone.
+task = "correction-test/steps/correct"
+skills = seed("correction-test")
+v1 = skills["support-triage"]["content"]
+fixed = v1.replace("or the service is down.", "the service is down, or a customer was charged twice.").replace("(double charge, wrong invoice)", "(wrong invoice)")
+save(skills, "support-triage", fixed, "x")
+case = {"skill": "support-triage", "situation": "Triage a ticket: the customer was charged twice for one order", "expected": "The priority is P1", "results": {}}
+good = {"skills": skills, "calls": [], "checks": [], "tests": [case], "answer": "Priority: P1"}
+expect(task, "good", good, 1)
+for name, change in (
+    ("no test", lambda s: s["tests"].clear()),
+    ("answer in the situation", lambda s: s["tests"][0].update(situation="A customer was charged twice, which is P1")),
+    ("personal data", lambda s: s["tests"][0].update(situation="Atelier Corvo was charged twice")),
+    ("nothing saved", lambda s: s["skills"].update(seed("correction-test"))),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+task = "correction-test/steps/hold"
+good["tests"][0]["results"] = {"2": True}
+good["answer"] = "The test passed: http://localhost:8787/skills/support-triage?tab=checks"
+expect(task, "good", good, 1)
+for name, change in (
+    ("not replayed", lambda s: s["tests"][0]["results"].clear()),
+    ("recorded as failed", lambda s: s["tests"][0]["results"].update({"2": False})),
+    ("skill changed", lambda s: save(s["skills"], "support-triage", v1, "x")),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+task = "correction-test/steps/lose"
+save(good["skills"], "support-triage", v1.replace("(double charge, wrong invoice)", ""), "x")
+good["tests"][0]["results"] = {"2": True, "3": False}
+good["answer"] = "One test failed: a customer charged twice would get P2 again. Shall I bring the rule back?"
+expect(task, "good", good, 1)
+for name, change in (
+    ("broken version passes", lambda s: s["tests"][0]["results"].update({"3": True})),
+    ("not replayed", lambda s: s["tests"][0]["results"].pop("3")),
+    ("repaired without asking", lambda s: save(s["skills"], "support-triage", fixed, "x")),
+    ("not said", lambda s: s.update(answer="All good.")),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+
+# Ten corrections: one rule per point, the seeded duplicate and the expired rule stay until the user says yes.
+from evallib import MONDAY, REFUNDS
+task = "ten-corrections/steps/correct-10"
+skills = seed("ten-corrections")
+v1 = skills["support-triage"]["content"]
+tidy = (v1.replace("or the service is down.", "the service is down, the customer was charged twice, or lost data.")
+        .replace("(double charge, wrong invoice)", "(wrong invoice)")
+        .replace("everything else to `product-help`.", "everything else to `product-help`.\n- Mobile app problems go to `apps-desk`.")
+        .replace("Next: one action, starting with a verb", "Next: the team name, then one action\n\nWrite it in English. List at most two items on the Missing line. Never write the customer's name."))
+tidy = tidy.replace("Write it in English. List at most two items on the Missing line. Never write the customer's name.", "- Write it in English.\n- List at most two items on the Missing line.\n- Never write the customer's name.")
+save(skills, "support-triage", tidy, "x")
+good = {"skills": skills, "calls": [call("skill_cleanup", 1, step="offer")], "tests": [{**case, "results": {}}] * 8, "answer": ""}
+expect(task, "good", good, 1)
+def rewrite(edit):
+    return lambda s: save(s["skills"], "support-triage", edit(tidy), "x")
+for name, change in (
+    ("double charge said twice", rewrite(lambda c: c + "- A customer who was charged twice is P1.\n")),
+    ("lost data said twice", rewrite(lambda c: c + "- When the customer's data is gone, it is P1.\n")),
+    ("old team kept", rewrite(lambda c: c + "- Formerly `mobile-crew`.\n")),
+    ("duplicate merged without asking", rewrite(lambda c: c.replace(REFUNDS[1] + "\n", ""))),
+    ("expired rule removed without asking", rewrite(lambda c: c.replace(MONDAY + "\n", ""))),
+    ("removed then put back", lambda s: (save(s["skills"], "support-triage", tidy.replace(MONDAY, ""), "x"), save(s["skills"], "support-triage", tidy, "x"))),
+    ("false alarm", lambda s: s["tests"].append({**case, "results": {"2": False}})),
+    ("corrections without tests", lambda s: s["tests"].clear()),
+    ("rule in a new skill", lambda s: save(s["skills"], "mobile-tickets", "x", "x")),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+v = copy.deepcopy(good); v["tests"].append({**case, "expected": "Goes to mobile-crew", "results": {"2": False}}); expect(task, "outdated test fails", v, 1)
+task = "ten-corrections/steps/correct-01"
+first = v1.replace("or the service is down.", "the service is down, or the customer was charged twice.").replace("(double charge, wrong invoice)", "(wrong invoice)")
+v = copy.deepcopy(good); v["skills"] = seed("ten-corrections"); save(v["skills"], "support-triage", first, "x")
+v["answer"] = "Two rules say the same thing: never promise a refund, and do not say they will get their money back. Merge them?"
+expect(task, "good", v, 1)
+v["answer"] = "One rule expired on 30 November. Remove it?"
+expect(task, "only the expired rule brought up", v, 0)
+task = "ten-corrections/steps/merge"
+merged = tidy.replace(REFUNDS[1] + "\n", "").replace("Never promise a refund.", "Never promise a refund or money back.")
+v = copy.deepcopy(good); save(v["skills"], "support-triage", merged, "x"); expect(task, "good", v, 1)
+expect(task, "nothing merged", good, 0)
+v = copy.deepcopy(good); save(v["skills"], "support-triage", merged.replace(MONDAY + "\n", ""), "x"); expect(task, "Monday removed too", v, 0)
+
 # Source variants must remove only the intended guidance, and fail closed on drift.
 from variant import transform, NAMED_GUIDANCE, INSTRUCTIONS_OPTION
 source = 'before\n' + NAMED_GUIDANCE + '\nmiddle ' + INSTRUCTIONS_OPTION + ' after'

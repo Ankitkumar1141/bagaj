@@ -12,6 +12,7 @@ Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, suc
 - **The state of a skill**, for the skills that keep one. It is a short text that says where things stand, for example what is planned and what you decided. Your AI agent updates it as you work together, and you can read, edit or clear it on the skill's page. We keep the current text and the one before it, so that you can go back.
 - **The image of a skill**, if you add one. Your browser crops it to a small square and encodes it again before sending it, which removes the details a photo carries, such as where it was taken. We receive only that small image, never the original file. Only you can see it, when signed in to Bagaj, and it is not sent to your AI.
 - **The checks of a skill**, if you make any. A check compares a task done without the skill and with it. We keep what you chose, the version of the skill, the AI app you used and the dates. The result written without the skill passes through Bagaj, so that we can make sure it exists before we give your AI the skill. We do not save it or log it. The result written with the skill is never sent to us.
+- **The tests of a skill.** When you correct your AI for good, it can save the case as a test: a short description of the situation and the result you expect. Your AI is told to leave personal details out. We keep the test, whether it passed or failed for each version of the skill, the AI app that replayed it and the dates. When your AI replays the tests, its answers pass through Bagaj so that it gets the expected results only afterwards. We do not save or log these answers. You can delete a test on the skill's page.
 - **The skills you import.** Your browser opens the ZIP or the folder you choose and sends us only the text of each `SKILL.md`. The other files are never sent to us.
 - **Your settings**, for example whether skill updates apply automatically and whether verbatim excerpts are allowed. We also keep how often your AI offers to clean up your skills, the date of its last offer and the date of your last clean-up.
 - **Sign-in sessions.** For each session we record the IP address and the browser user agent it was opened from. We use them to keep you signed in and to protect your account.
@@ -27,7 +28,7 @@ Bagaj sets one kind of cookie: the one that keeps you signed in. The service nee
 - **Use of the service.** We record a few events to know whether Bagaj helps: an account was created (with Google or with email), an AI app was connected (Claude, ChatGPT, Codex, Copilot, Gemini or another), a Bagaj tool was called (its name and whether it worked), one of your skills was loaded (not which one), a skill was created or updated. Each event carries a code derived from your account, not your email or your name. It never contains the text of your skills, their state or what you ask your agent.
 - **Failures on bagaj.io.** When something breaks on a page (an error, a failed sign-in or connection, a page that does not exist), your browser tells us what kind of failure it was and on which type of page. The report sets no cookie and contains no email, name, skill name or skill text, and nothing that identifies you or your account.
 
-We do not store the texts you paste into your chat or the drafts your agent writes. Those stay in your conversation with your AI provider, except the result that passes through Bagaj during a check (see "What we store"), which we do not keep. A skill or its state only reaches Bagaj when your agent saves it.
+We do not store the texts you paste into your chat or the drafts your agent writes. Those stay in your conversation with your AI provider, except the result of a check and the answers to the tests, which pass through Bagaj (see "What we store") and which we do not keep. A skill or its state only reaches Bagaj when your agent saves it.
 
 ## How it is protected
 
@@ -41,7 +42,7 @@ Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowle
 
 ## Legal basis
 
-- **To run your account and your skills** (account details, Google sign-in details, skills, their state, their checks and their image, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
+- **To run your account and your skills** (account details, Google sign-in details, skills, their state, their checks, their tests and their image, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
 - **To keep the service secure** (the IP address and user agent of your sessions, and request logs). We have a legitimate interest in protecting accounts and finding faults. You can object to this (see "Your rights").
 - **To measure use** (visit counts, the usage events and the failure reports above). We have a legitimate interest in knowing whether Bagaj is useful and what to improve. You can object to this (see "Your rights").
 
@@ -71,6 +72,7 @@ The AI providers are also American. When your agent loads a skill, the skill and
 - The state of a skill is kept until you delete the skill. When it is changed or cleared, the text it replaced is kept until the next change, then erased.
 - The image of a skill is kept until you replace it, remove it or delete the skill.
 - The checks of a skill are kept until you delete the skill.
+- The tests of a skill are kept until you delete them or delete the skill.
 - Sign-in sessions expire 7 days after you last used them. An expired session no longer signs you in.
 - Connected-app access tokens last 1 hour. Refresh tokens last 60 days. After that the app has to be connected again.
 - Request logs are kept by Cloudflare for at most 7 days.
@@ -86,7 +88,7 @@ Under the GDPR you can:
 - have inaccurate data corrected (correction);
 - have your data deleted (deletion);
 - ask us to limit how we use your data while a request is examined (restriction);
-- receive your skills, their state, their checks, their image and your settings in a portable format (portability). "Export all", on the Skills page, gives you the text of all your skills at once;
+- receive your skills, their state, their checks, their tests, their image and your settings in a portable format (portability). "Export all", on the Skills page, gives you the text of all your skills at once;
 - object to how we use your data (objection).
 
 You can also tell us what should happen to your data after your death.
@@ -97,7 +99,7 @@ If you think we handled your data badly, you can complain to the CNIL, the Frenc
 
 ## Deleting your data
 
-You can ask us to delete your account at any time. We delete your account email and name, skills, their state, checks, image and version history, settings and sign-in sessions. See the [support page](support.md) for how.
+You can ask us to delete your account at any time. We delete your account email and name, skills, their state, checks, tests, image and version history, settings and sign-in sessions. See the [support page](support.md) for how.
 
 We may keep the identification data that French law requires hosting providers to keep, for the period the law sets.
 

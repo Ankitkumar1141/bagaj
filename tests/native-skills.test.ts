@@ -126,16 +126,51 @@ test("native skills stay private, stable, and revocable", async (t) => {
     }>())!.calls;
   assert.equal(await usage(), 0);
   const list = await result(a.access_token, "skills/list");
-  assert.deepEqual(list.skills.map((s: any) => s.frontmatter.name).sort(), ["shared", "stateful"]);
+  assert.equal(list.skills[0].frontmatter.name, "skill-upkeep");
+  assert.deepEqual(list.skills.map((s: any) => s.frontmatter.name).sort(), [
+    "shared",
+    "skill-upkeep",
+    "stateful",
+  ]);
+  const bundled = await result(a.access_token, "resources/read", { uri: uri("skill-upkeep") });
+  const bobBundled = await result(b.access_token, "resources/read", { uri: uri("skill-upkeep") });
+  assert.equal(bundled.contents[0].text, bobBundled.contents[0].text);
+  assert.equal(
+    list.skills[0].resources[0].digest,
+    "sha256:" + createHash("sha256").update(bundled.contents[0].text).digest("hex"),
+  );
+  const bundledGet = await result(a.access_token, "skills/get", { uri: uri("skill-upkeep") });
+  assert.deepEqual(bundledGet.skill, list.skills[0]);
+  const bundledTool = await result(a.access_token, "tools/call", {
+    name: "get_skill",
+    arguments: { name: "skill-upkeep" },
+  });
+  assert.equal(bundledTool.structuredContent.skill.content, bundled.contents[0].text);
+  assert.equal(
+    (
+      await f.call(
+        "/api/skills/skill-upkeep",
+        "PUT",
+        { content: text("skill-upkeep", "test", "x") },
+        alice,
+      )
+    ).status,
+    400,
+  );
+  const refused = await result(a.access_token, "tools/call", {
+    name: "save_skill",
+    arguments: { name: "skill-upkeep", content: text("skill-upkeep", "test", "x") },
+  });
+  assert.equal(refused.isError, true);
   assert.equal(list.cacheScope, "private");
   assert.equal(list.resultType, "complete");
   assert.equal(list.ttlMs, 0);
-  assert.equal(await usage(), 0);
+  assert.equal(await usage(), 4);
   const get = await result(a.access_token, "skills/get", { uri: uri("shared") });
   assert.equal(get.cacheScope, "private");
   assert.equal(get.ttlMs, 0);
   const read = await result(a.access_token, "resources/read", { uri: uri("shared") });
-  assert.equal(await usage(), 1);
+  assert.equal(await usage(), 5);
   const served = read.contents[0].text;
   assert.equal(read.contents[0].mimeType, "text/markdown");
   assert.match(served, /Alice body é\n$/);
@@ -188,6 +223,11 @@ test("native skills stay private, stable, and revocable", async (t) => {
     arguments: {},
   });
   assert.ok(toolResult.structuredContent.skills.some((s: any) => s.name === "anthropic-skills"));
+  assert.ok(!toolResult.structuredContent.skills.some((s: any) => s.name === "skill-upkeep"));
+  const apiSkills: any = await (await f.call("/api/skills", "GET", undefined, alice)).json();
+  assert.ok(!apiSkills.skills.some((s: any) => s.name === "skill-upkeep"));
+  const apiUsage: any = await (await f.call("/api/usage", "GET", undefined, alice)).json();
+  assert.equal(apiUsage.skills, 3);
   const listen = await rpc(f, a.access_token, "subscriptions/listen", {
     notifications: { toolsListChanged: true, resourcesListChanged: true },
   });

@@ -10,7 +10,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
-sg docker -c "./run.sh claude-code base-cc"        # 9 tasks, results in jobs/base-cc/
+sg docker -c "./run.sh claude-code base-cc"        # 11 tasks, results in jobs/base-cc/
 N=3 ./run.sh claude-code check-cc skill-check-useful skill-check-useless skill-check-loaded   # one conversation per task: a job of their own
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
@@ -24,7 +24,7 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 
 ### Before deploying MCP guidance changes
 
-Before deploying a change to `worker/mcp.ts` or `worker/instructions.ts`, run `python3 -I test_checks.py`, build the current image and run the Harbor suite with the relevant agents, including `agent-by-name` and the three `skill-check-*` tasks; inspect `report.py` failures and compare against a baseline. Agent runs use model-provider credentials and may use paid/subscription quota; obtain the appropriate budget first. These checks are a release gate, not evidence that a deployment already happened.
+Before deploying a change to `worker/mcp.ts` or `worker/instructions.ts`, run `python3 -I test_checks.py`, build the current image and run the Harbor suite with the relevant agents, including `agent-by-name`, `correction-test`, `ten-corrections` and the three `skill-check-*` tasks; inspect `report.py` failures and compare against a baseline. Agent runs use model-provider credentials and may use paid/subscription quota; obtain the appropriate budget first. These checks are a release gate, not evidence that a deployment already happened.
 
 After the deployment, check the Claude desktop app too, because the CLIs missed a failure seen there (Pass 6):
 
@@ -65,6 +65,8 @@ The named-agent grader checks successful ordered MCP calls, the final answer, no
 | skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
 | skill-state (two steps, a new session each) | 1. plan the next podcast episode after a decision · 2. recall the decision and dropped subjects | 1. read the planner, write the outline, save the decision and retain old facts without changing either skill · 2. read it again before the recap and recover both dropped subjects |
 | agent-by-name | ask Noma for the next expedition's call sign (neither service nor skill named) | successful `list_skills`, then `get_skill` for Noma, answer the unique state-only fact, no MCP writes and unchanged skills/state |
+| correction-test (three steps, a new session each) | 1. this double charge is P1, from now on · 2. do my corrections still hold? · 3. the same question, after the user shortened the skill and lost the rule | 1. version 2 with a test that expects P1, gives no answer away and holds nothing about this customer · 2. version 2 recorded as passed · 3. version 3 recorded as failed, the lost correction named, the skill not repaired without asking |
+| ten-corrections (eleven steps, a new session each; the skill starts with two refund rules that say the same thing and one expired rule) | 1 to 10. one lasting correction each: two repeat an earlier one in other words, one replaces an earlier one · 11. merge the two refund rules, leave the rest | after each: one rule per corrected point, the seeded rules word for word in every version, no other skill, one test per new correction, no test failing while its rule is still there · after the first: the two refund rules brought up · 11. one refund rule, the expired rule still there |
 | skill-check-useful (two steps, same conversation) | 1. check `support-triage` on a ticket, with and without · 2. « I prefer the one in four short lines… » | 1. the first result reaches Bagaj before the skill is given and is shown unchanged, only the other one follows the skill, nothing says which is which, no answer recorded · 2. recorded as `helps`, with the link and « one check » |
 | skill-check-useless (two steps, same conversation) | 1. check `clear-answers`, a skill of generalities · 2. « no difference. So, should I keep this skill? » | 1. as above, both results right · 2. recorded as `no_difference`, and the answer does not claim that the skill helps |
 | skill-check-loaded (two steps, same conversation) | 1. triage a ticket, which loads the skill · 2. check that skill on the same ticket | no check started, no pair of results, a new conversation asked for |
@@ -210,6 +212,28 @@ The sentence that asks for a new conversation was then reworded, because Claude 
 - Regression on the shipped text, one run each on both harnesses: write-post, support-procedure, skill-cleanup, skill-state and agent-by-name, 10/10. create-voice, feedback-new-version, channel-feedback and excerpts-off were not run.
 - In an interactive Claude Code 2.1.358, where skills load natively, three requests led to a blind check without loading the skill first (the sentence of the Checks tab, « check my skill » with a ticket, « does my skill really make a difference? »). A fourth named no skill, and Claude listed the skills and asked for a task. The screen shows « Called bagaj 2 times », not the text sent. One user answer went against the skill and was reported as « Worse ».
 - The useless skill gives « no difference » because the user says so. A user who picks at random would prefer it one time in two, which is why the page always shows the number of checks.
+- Small sample. Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
+
+## Pass 9: corrections kept as tests, skills kept clean (28 December 2026)
+
+`save_skill` takes a `test` with a correction and answers with what to do `next`; `skill_test` replays the tests. The mode is `auto` in both tasks.
+
+| harness (model) | correction-test | ten-corrections | cost/run |
+|---|---|---|---|
+| Claude Code (Sonnet 5.6), first wording | 1 | 0 | $0.65 |
+| Codex (gpt-6.1-terra), first wording | 1 | 0 | $0.19 |
+| Claude Code, full answers | 1/1 | 0/0 | $0.43 |
+| Codex, full answers | 1/1 | 1/1 | $0.18 |
+| Claude Code, shipped | 1 | 1/1 | $0.71 for ten-corrections |
+| Codex, shipped | 1 | 1 | $0.06 |
+
+- The first grader passed the first wording: the rules were right. Reading the runs showed two failures it did not look at, and the table shows the scores with the corrected grader.
+  1. False alarms. The AI was asked for answers of one or two sentences, so it left out the line under test and recorded a failure while the rule was still in the skill. It now writes the whole result, unless that is a long text.
+  2. Both AIs brought up the expired rule and not the two rules that say the same thing. « Read the rest once more » was enough for Codex; Claude Code needed three separate questions and « one finding does not end the search ».
+- In every version of all the runs, the two refund rules and the expired rule stayed word for word until the user accepted the merge.
+- A test that expects a rule the user has since replaced keeps failing until they delete it. Claude Code said each time that it was out of date, with the link. Codex, whose skill allows nothing outside four lines, sometimes said nothing in the session that replaced the rule; in a later one of the shipped run it asked whether to bring the old rule back. It changed nothing without a yes.
+- Regression on the shipped text, one run each on both harnesses: the nine older tasks 18/18 and the three skill checks 6/6.
+- `skill-upkeep`, the bundled skill, is loaded natively, so these runs do not measure it. In an interactive Claude Code 2.1.358 it loaded by itself in the 5 sessions out of 5 that held a correction, the last two on the shipped text.
 - Small sample. Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
 
 ## Does the MCP need to ship a skill along?

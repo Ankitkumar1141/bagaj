@@ -1,4 +1,5 @@
 import { createTwoFilesPatch } from "diff";
+import { UPKEEP } from "./upkeep";
 import type { Env } from "./index";
 import { FRONT_MATTER, frontValue } from "./frontmatter";
 import { getUsage, planFor, PLANS, SETTINGS_PLAN_URL } from "./plans";
@@ -39,6 +40,8 @@ interface Version {
 const patch = (name: string, old: string, content: string, a: number, b: number) =>
   createTwoFilesPatch(`${name}/SKILL.md`, `${name}/SKILL.md`, old, content, `v${a}`, `v${b}`);
 export function parseSkill(name: string, content: unknown) {
+  if (name === UPKEEP)
+    return bad("`skill-upkeep` comes with Bagaj and is read-only. Choose another name.");
   // SQLite stops counting characters at NUL, which would bypass the plan limits.
   if (typeof content !== "string" || /[\0\p{Surrogate}]/u.test(content))
     return bad("Content must be text.");
@@ -68,13 +71,13 @@ export async function listSkills(db: D1Database, userId: string) {
   ).results;
 }
 export async function listNativeSkills(db: D1Database, userId: string) {
-  // shortcut: only the 100 latest, Claude's limit per server; add paging when a client shows more.
+  // shortcut: Claude shows 100 per server, the bundled skill takes one place; add paging when clients show more.
   return (
     await db
       .prepare(
-        "SELECT name,description,content FROM skills WHERE userId=? AND name<>? ORDER BY updatedAt DESC LIMIT 100",
+        "SELECT name,description,content FROM skills WHERE userId=? AND name<>? AND name<>? ORDER BY updatedAt DESC LIMIT 99",
       )
-      .bind(userId, "anthropic-skills")
+      .bind(userId, "anthropic-skills", UPKEEP)
       .all<Pick<Skill, "name" | "description" | "content">>()
   ).results;
 }
@@ -331,6 +334,16 @@ export async function getVersion(db: D1Database, userId: string, name: string, v
     diff: patch(name, previous?.content ?? "", current.content, version - 1, version),
   };
 }
+export async function mayOfferCleanup(db: D1Database, userId: string) {
+  const settings = await db
+    .prepare("SELECT cleanupFrequency,cleanupOfferedAt FROM settings WHERE userId=?")
+    .bind(userId)
+    .first<{ cleanupFrequency: string; cleanupOfferedAt: number | null }>();
+  return (
+    settings?.cleanupFrequency !== "off" &&
+    (settings?.cleanupOfferedAt == null || Date.now() - settings.cleanupOfferedAt >= 7 * 86400000)
+  );
+}
 export async function getCleanup(db: D1Database, userId: string) {
   const settings = await db
     .prepare("SELECT cleanupFrequency,cleanupDoneAt,cleanupOfferedAt FROM settings WHERE userId=?")
@@ -342,11 +355,7 @@ export async function getCleanup(db: D1Database, userId: string) {
     }>();
   const now = Date.now(),
     day = 86400000;
-  if (
-    settings?.cleanupFrequency === "off" ||
-    (settings?.cleanupOfferedAt != null && now - settings.cleanupOfferedAt < 7 * day)
-  )
-    return { due: false as const };
+  if (!(await mayOfferCleanup(db, userId))) return { due: false as const };
   const oldest = await db
     .prepare("SELECT MIN(createdAt) oldest FROM skills WHERE userId=?")
     .bind(userId)

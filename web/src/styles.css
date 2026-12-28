@@ -494,6 +494,32 @@ pre {
 .checks-section .copy-block {
   margin: 16px 0;
 }
+.checks-test {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.checks-test summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+}
+.checks-test summary:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+.checks-test-body {
+  padding: 0 0 16px;
+}
+.checks-test-body p {
+  white-space: pre-wrap;
+}
+.checks-test-body .button {
+  min-height: 44px;
+  margin-top: 12px;
+}
+.checks-test-intro {
+  margin: 12px 0;
+}
 .checks-result {
   display: flex;
   flex-wrap: wrap;

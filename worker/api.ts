@@ -4,6 +4,7 @@ import { addGrant, isAdmin, listGrants, removeGrant } from "./admin";
 import { billingAction, billingUsage } from "./billing";
 import { deleteImage, getImage, getImageDate, saveImage } from "./images";
 import { getChecks } from "./checks";
+import { getTests, deleteTest } from "./tests";
 import { consent, validateRequest } from "./oauth";
 import { previewImport, importSkills, exportSkills } from "./import";
 import {
@@ -155,8 +156,18 @@ export async function handleApi(
       }
     }
     const checksMatch = path.match(/^\/api\/skills\/([^/]+)\/checks$/);
-    if (checksMatch && method === "GET")
-      return Response.json(await getChecks(env.DB, user.id, decodeURIComponent(checksMatch[1])));
+    if (checksMatch && method === "GET") {
+      const name = decodeURIComponent(checksMatch[1]);
+      return Response.json({
+        ...(await getChecks(env.DB, user.id, name)),
+        tests: await getTests(env.DB, user.id, name),
+      });
+    }
+    const testMatch = path.match(/^\/api\/skills\/([^/]+)\/tests\/(\d+)$/);
+    if (testMatch && method === "DELETE") {
+      await deleteTest(env.DB, user.id, decodeURIComponent(testMatch[1]), Number(testMatch[2]));
+      return Response.json({ ok: true });
+    }
     const stateMatch = path.match(/^\/api\/skills\/([^/]+)\/state$/);
     if (stateMatch) {
       const name = decodeURIComponent(stateMatch[1]);

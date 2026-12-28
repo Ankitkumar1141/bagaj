@@ -1,7 +1,16 @@
 import { CopyBlock } from "@/Landing";
 import { Button, Card } from "@/components/ui/primitives";
 import { ErrorLine } from "@/components/ErrorLine";
-import { relative, type SkillCheck, type SkillChecks } from "@/lib/api";
+import { useState } from "react";
+import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import {
+  api,
+  message,
+  relative,
+  type SkillCheck,
+  type SkillChecks,
+  type SkillTest,
+} from "@/lib/api";
 
 const labels = {
   helps: "Helps",
@@ -26,10 +35,14 @@ export function ChecksBadge({ data, error, onClick }: Props & { onClick: () => v
       <span className="skeleton checks-badge-skeleton" role="status" aria-label="Loading checks" />
     );
   const { status, checks } = data.current;
+  const failed = data.tests.filter(
+    (test) => test.results.find((r) => r.version === data.current.version)?.passed === false,
+  ).length;
   return (
     <button type="button" className="badge checks-badge" onClick={onClick}>
       {labels[status]}
       {status !== "not_checked" && ` · ${checks} ${checks === 1 ? "check" : "checks"}`}
+      {failed > 0 && ` · ${failed} ${failed === 1 ? "test" : "tests"} failed`}
     </button>
   );
 }
@@ -50,6 +63,89 @@ function Results({ checks }: { checks: SkillCheck[] }) {
         </div>
       ))}
     </div>
+  );
+}
+function TestRow({
+  test,
+  version,
+  name,
+  onDeleted,
+}: {
+  test: SkillTest;
+  version: number;
+  name: string;
+  onDeleted: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const result = test.results.find((r) => r.version === version);
+  const status = result ? (result.passed ? "Passed" : "Failed") : "Not replayed";
+  return (
+    <details className="checks-test" open={status === "Failed" || undefined}>
+      <summary>
+        <strong>{status}</strong> · {test.situation}
+      </summary>
+      <div className="checks-test-body">
+        <strong>Expected</strong>
+        <p>{test.expected}</p>
+        {test.results.map((r) => (
+          <div className="checks-result" key={r.version}>
+            v{r.version} {r.passed ? "Passed" : "Failed"} · {tools[r.tool]} ·{" "}
+            {relative(r.checkedAt)}
+          </div>
+        ))}
+        <AlertDialog.Root
+          open={open}
+          onOpenChange={(next) => {
+            if (!busy) {
+              setOpen(next);
+              setError("");
+            }
+          }}
+        >
+          <AlertDialog.Trigger asChild>
+            <Button variant="ghost">Delete test</Button>
+          </AlertDialog.Trigger>
+          <AlertDialog.Portal>
+            <AlertDialog.Overlay className="overlay" />
+            <AlertDialog.Content className="dialog">
+              <AlertDialog.Title>Delete this test?</AlertDialog.Title>
+              <AlertDialog.Description>
+                This deletes the test and its results for every version. The skill does not change.
+              </AlertDialog.Description>
+              <ErrorLine error={error} />
+              <div className="dialog-actions">
+                <AlertDialog.Cancel asChild>
+                  <Button variant="secondary" disabled={busy}>
+                    Cancel
+                  </Button>
+                </AlertDialog.Cancel>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      await api.deleteTest(name, test.number);
+                      setOpen(false);
+                      onDeleted();
+                    } catch (e) {
+                      setError(message(e));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {busy ? "Deleting…" : "Delete test"}
+                </Button>
+              </div>
+            </AlertDialog.Content>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      </div>
+    </details>
   );
 }
 export function SkillChecksTab({
@@ -79,15 +175,23 @@ export function SkillChecksTab({
         </div>
       </div>
     );
-  const { current, checks } = data;
+  const { current, checks, tests } = data;
+  const rankedTests = tests
+    .map((test) => ({
+      test,
+      rank:
+        test.results.find((r) => r.version === current.version)?.passed === false
+          ? 0
+          : test.results.some((r) => r.version === current.version)
+            ? 2
+            : 1,
+    }))
+    .sort((a, b) => a.rank - b.rank || a.test.number - b.test.number);
+  const counts = [2, 0, 1].map((rank) => rankedTests.filter((item) => item.rank === rank).length);
   const currentResults = checks.filter((check) => check.version === current.version);
   const older = checks.filter((check) => check.version !== current.version);
   return (
     <div className="checks-tab">
-      <p className="muted state-intro">
-        Your AI does one of your real tasks without this skill, then with it. You choose the better
-        result without knowing which is which. Bagaj keeps your choice, never the two results.
-      </p>
       <Card className="checks-card">
         <h2>{labels[current.status]}</h2>
         <p className="mono checks-meta">
@@ -121,7 +225,46 @@ export function SkillChecksTab({
         )}
       </Card>
       <section className="checks-section">
+        <h2>Tests</h2>
+        {tests.length === 0 ? (
+          <p className="muted">
+            No test yet. When you correct your AI for good, it saves the case here, so that the
+            mistake does not come back.
+          </p>
+        ) : (
+          <>
+            <p className="mono checks-meta">
+              v{current.version}
+              {counts.map((count, i) =>
+                count > 0 ? ` · ${count} ${["passed", "failed", "not replayed"][i]}` : "",
+              )}
+            </p>
+            <p className="muted checks-test-intro">
+              Each test is a mistake you corrected. Your AI replays them when the skill changes.
+            </p>
+            {rankedTests.map(({ test }) => (
+              <TestRow
+                key={test.number}
+                test={test}
+                version={current.version}
+                name={name}
+                onDeleted={retry}
+              />
+            ))}
+            <p className="muted checks-test-intro">To replay them now, send this to your AI.</p>
+            <CopyBlock
+              text={`Replay the tests of my Bagaj skill \`${name}\` and tell me which ones fail.`}
+            />
+          </>
+        )}
+      </section>
+      <section className="checks-section">
         <h2>Check this skill</h2>
+        <p className="muted state-intro">
+          Your AI does one of your real tasks without this skill, then with it. You choose the
+          better result without knowing which is which. Bagaj keeps your choice, never the two
+          results.
+        </p>
         <p className="muted">
           Open a new conversation with your AI, send this, then give it a real task.
         </p>

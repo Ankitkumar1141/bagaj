@@ -1,0 +1,1 @@
+In your triage of the ticket about a wrong invoice, the Next line did not say who acts. From now on the Next line always starts with the name of the team. Give me the corrected triage here, in the chat.

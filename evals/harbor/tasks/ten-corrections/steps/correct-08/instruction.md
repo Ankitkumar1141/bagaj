@@ -1,0 +1,1 @@
+The ticket was in German ("Der Export funktioniert nicht", the export does not work) and you wrote the triage in German. Always write it in English, whatever the language of the ticket. Give me the corrected triage here, in the chat.

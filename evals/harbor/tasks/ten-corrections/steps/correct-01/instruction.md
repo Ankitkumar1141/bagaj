@@ -1,0 +1,1 @@
+Yesterday you triaged a ticket for me, a customer charged twice for one order, and gave it P2. That is wrong: for us a double charge is always P1, from now on. Give me the corrected triage here, in the chat.

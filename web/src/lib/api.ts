@@ -28,6 +28,13 @@ export type SkillCheck = {
   tool: "claude" | "chatgpt" | "codex" | "copilot" | "gemini" | "other";
   checkedAt: number;
 };
+export type SkillTest = {
+  number: number;
+  situation: string;
+  expected: string;
+  createdAt: number;
+  results: { version: number; passed: boolean; tool: SkillCheck["tool"]; checkedAt: number }[];
+};
 export type SkillChecks = {
   current: {
     version: number;
@@ -38,6 +45,7 @@ export type SkillChecks = {
     worse: number;
   };
   checks: SkillCheck[];
+  tests: SkillTest[];
 };
 export type SkillSummary = Omit<Skill, "content"> & { image: number | null };
 export type VersionSummary = {
@@ -183,6 +191,8 @@ export const api = {
   removeImage: (name: string) => request<{ ok: true }>(`${skillPath(name)}/image`, "DELETE"),
   state: (name: string) => request<{ state: SkillState }>(`${skillPath(name)}/state`),
   checks: (name: string) => request<SkillChecks>(`${skillPath(name)}/checks`),
+  deleteTest: (name: string, number: number) =>
+    request<{ ok: true }>(`${skillPath(name)}/tests/${number}`, "DELETE"),
   saveState: (name: string, content: string, revision: number) =>
     request<{ state: SkillState; changed: boolean }>(`${skillPath(name)}/state`, "PUT", {
       content,

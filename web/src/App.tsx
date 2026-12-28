@@ -426,7 +426,7 @@ function Skills() {
       // Some browsers read the file after click() returns.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setExported(
-        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the current text of each skill, not its state, history, checks or image.`,
+        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the current text of each skill, not its state, history, checks, tests or image.`,
       );
     } catch (e) {
       setError(e instanceof TypeError ? "Bagaj could not be reached. Try again." : message(e));
@@ -994,8 +994,8 @@ function SkillDetail() {
             <AlertDialog.Content className="dialog">
               <AlertDialog.Title>Delete {skill.name}?</AlertDialog.Title>
               <AlertDialog.Description>
-                This permanently deletes the skill, all its versions, its state, its checks and its
-                image.
+                This permanently deletes the skill, all its versions, its state, its checks, its
+                tests and its image.
               </AlertDialog.Description>
               <ErrorLine error={error} />
               <div className="dialog-actions">

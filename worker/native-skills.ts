@@ -5,6 +5,7 @@ import {
 } from "@modelcontextprotocol/server/ext/skills";
 import { countMcpCall, track } from "./analytics";
 import { FRONT_MATTER } from "./frontmatter";
+import { UPKEEP, upkeep } from "./upkeep";
 import type { Env } from "./index";
 import { DomainError, getSkill, hasState, listNativeSkills } from "./skills";
 
@@ -36,7 +37,7 @@ export function nativeSkills(env: Env, userId: string, tool: string) {
     const name = skillNameFromUri(uri);
     if (!name) return undefined;
     try {
-      return await render(await getSkill(env.DB, userId, name));
+      return await render(name === UPKEEP ? upkeep : await getSkill(env.DB, userId, name));
     } catch (error) {
       if (error instanceof DomainError && error.status === 404) return undefined;
       throw error;
@@ -48,7 +49,7 @@ export function nativeSkills(env: Env, userId: string, tool: string) {
       async list() {
         return {
           skills: await Promise.all(
-            (await listNativeSkills(env.DB, userId)).map(
+            [upkeep, ...(await listNativeSkills(env.DB, userId))].map(
               async (skill) => (await render(skill)).entry,
             ),
           ),
