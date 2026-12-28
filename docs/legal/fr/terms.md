@@ -1,6 +1,8 @@
 # Conditions d'utilisation de Bagaj
 
-Dernière mise à jour : 2 décembre 2026
+Dernière mise à jour : 28 décembre 2026
+
+Partage par lien : pour les comptes créés avant le 28 décembre 2026, ce changement s'applique à partir du 27 janvier 2027.
 
 Ces conditions encadrent votre usage de Bagaj, édité par HaveSomeCode. En créant un compte ou en connectant Bagaj à un agent IA, vous les acceptez.
 
@@ -34,7 +36,7 @@ Plus est un abonnement mensuel pour un usage personnel. Il relève le nombre de 
 
 ## Votre compte et votre contenu
 
-Vous êtes responsable de votre compte et de ce que vous mettez dans vos compétences. Vous restez propriétaire de vos compétences et des textes que vous écrivez avec elles. Vous nous donnez le droit de les stocker et de vous les fournir, et rien de plus. N'utilisez pas Bagaj pour un usage illégal ni pour nuire à autrui.
+Vous êtes responsable de votre compte et de ce que vous mettez dans vos compétences. Vous restez propriétaire de vos compétences et des textes que vous écrivez avec elles. Vous nous donnez le droit de les stocker et de les fournir, à vous et aux personnes à qui vous envoyez un lien, et rien de plus. N'utilisez pas Bagaj pour un usage illégal ni pour nuire à autrui.
 
 ## Traitement de vos données
 

@@ -1,6 +1,8 @@
 # Bagaj terms of use
 
-Last updated: 2 December 2026
+Last updated: 28 December 2026
+
+Sharing by link: for accounts created before 28 December 2026, this change applies from 27 January 2027.
 
 These terms cover your use of Bagaj, published by HaveSomeCode. By creating an account or connecting Bagaj to an AI agent, you accept them.
 
@@ -34,7 +36,7 @@ Plus is a monthly subscription for personal use. It raises the number of skills 
 
 ## Your account and content
 
-You are responsible for your account and for what you put in your skills. You keep ownership of your skills and of the texts you write with them. You give us the right to store and serve them to you, and nothing more. Do not use Bagaj for anything unlawful or to harm others.
+You are responsible for your account and for what you put in your skills. You keep ownership of your skills and of the texts you write with them. You give us the right to store and serve them to you and to the people you send a link to, and nothing more. Do not use Bagaj for anything unlawful or to harm others.
 
 ## How your data is handled
 
