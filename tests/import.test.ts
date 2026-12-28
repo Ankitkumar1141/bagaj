@@ -6,7 +6,14 @@ import { parseSkill } from "../worker/skills";
 import { fixture } from "./helpers";
 import { saveSkill } from "../worker/skills";
 import { importSkills } from "../worker/import";
-import { readFolder, readZipFile, readGitHub, findSecrets } from "../web/src/lib/import";
+import {
+  readFolder,
+  readZipFile,
+  readGitHub,
+  findSecrets,
+  findContacts,
+  visible,
+} from "../web/src/lib/import";
 import { deflateRawSync } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -262,6 +269,58 @@ test("lines that look like a key or a password are flagged, placeholders are not
     "https://example.test/a:b@c",
   ])
     assert.deepEqual(findSecrets(line), [], line);
+});
+
+test("email addresses and phone numbers are flagged, look-alikes are not", () => {
+  const flagged = {
+    "Write to jane.doe+work@mail.acme-corp.io today": "email",
+    "+33 6 12 34 56 78": "phone",
+    "Call 06 12 34 56 78.": "phone",
+    "tel: 06.12.34.56.78": "phone",
+    "0612345678": "phone",
+    "+33 (0)6 12 34 56 78": "phone",
+    "(555) 123-4567": "phone",
+    "+1 (555) 123-4567": "phone",
+    "555-123-4567": "phone",
+  };
+  for (const [line, kind] of Object.entries(flagged))
+    assert.deepEqual(findContacts(`first\r\n${line}`), [{ line: 2, kind }], line);
+  assert.deepEqual(findContacts("a@acme.io or +33612345678"), [
+    { line: 1, kind: "email" },
+    { line: 1, kind: "phone" },
+  ]);
+  for (const line of [
+    "jane@example.com, joe@mail.example.org, a@example.net",
+    "a@corp.example, b@host.test, c@nowhere.invalid",
+    "uses actions/checkout@v4 and react@19.2.0",
+    "2026-12-28 and 28/12/2026",
+    "2026-12-28T10:11:12.123456Z",
+    "2026-12-28 10:11:12+01:00",
+    "version 1.2.3, then 10.20.30.40",
+    "€1,299.00 or $4.00 or 1 000 000 EUR",
+    "0.123456789 and 3.141592653589",
+    "lines 120-180, see L10-L20 and 100-200",
+    "@@ -1,4 +1,5 @@",
+    "+1234567 is too short, +12345678901234567 too long",
+    "id 123456789012",
+  ])
+    assert.deepEqual(findContacts(line), [], line);
+});
+
+test("contacts are searched quickly in hostile texts", () => {
+  const started = Date.now();
+  for (const unit of ["a", "a.", "a@", "@a.", "a@a.a", "+1 ", "+", "0", "06 ", "555-", "(555) "])
+    findContacts(unit.repeat(Math.ceil(65536 / unit.length)).slice(0, 65536));
+  assert.ok(Date.now() - started < 1000, `${Date.now() - started} ms`);
+});
+
+test("invisible characters are written out, emoji are left alone", () => {
+  assert.equal(
+    visible("a\u202Eb\u200Bc\u00ADd\uFEFF\u2066\u{E0041}"),
+    "a[U+202E]b[U+200B]c[U+00AD]d[U+FEFF][U+2066][U+E0041]",
+  );
+  const plain = "👩\u200D💻 ❤\uFE0F می\u200Cخواهم\n\t<!-- x -->";
+  assert.equal(visible(plain), plain);
 });
 
 test("hostile texts and file lists are read quickly", async () => {

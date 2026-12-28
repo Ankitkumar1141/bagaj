@@ -14,6 +14,7 @@ Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, suc
 - **The checks of a skill**, if you make any. A check compares a task done without the skill and with it. We keep what you chose, the version of the skill, the AI app you used and the dates. The result written without the skill passes through Bagaj, so that we can make sure it exists before we give your AI the skill. We do not save it or log it. The result written with the skill is never sent to us.
 - **The tests of a skill.** When you correct your AI for good, it can save the case as a test: a short description of the situation and the result you expect. Your AI is told to leave personal details out. We keep the test, whether it passed or failed for each version of the skill, the AI app that replayed it and the dates. When your AI replays the tests, its answers pass through Bagaj so that it gets the expected results only afterwards. We do not save or log these answers. You can delete a test on the skill's page.
 - **The skills you import.** Your browser opens the ZIP or the folder you choose and sends us only the text of each `SKILL.md`. The other files are never sent to us.
+- **The links you share.** When you create a link to some of your skills, we keep the link, its date and which version of which skills it shows. Anyone who has the link can read the name, description and text of these skills, without an account. They do not see your name or your email, nor the state, history, checks, tests or image of the skills. We ask search engines not to list the page.
 - **Your settings**, for example whether skill updates apply automatically and whether verbatim excerpts are allowed. We also keep how often your AI offers to clean up your skills, the date of its last offer and the date of your last clean-up.
 - **Sign-in sessions.** For each session we record the IP address and the browser user agent it was opened from. We use them to keep you signed in and to protect your account.
 - **Connected AI apps.** For each app you connect to Bagaj (Claude, ChatGPT or another), we keep the app name, the date it was connected and the date it was last used. We also keep the access tokens that let the app reach your skills, stored in hashed form.
@@ -42,7 +43,7 @@ Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowle
 
 ## Legal basis
 
-- **To run your account and your skills** (account details, Google sign-in details, skills, their state, their checks, their tests and their image, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
+- **To run your account and your skills** (account details, Google sign-in details, skills, their state, their checks, their tests and their image, the links you share, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
 - **To keep the service secure** (the IP address and user agent of your sessions, and request logs). We have a legitimate interest in protecting accounts and finding faults. You can object to this (see "Your rights").
 - **To measure use** (visit counts, the usage events and the failure reports above). We have a legitimate interest in knowing whether Bagaj is useful and what to improve. You can object to this (see "Your rights").
 
@@ -57,6 +58,7 @@ When your agent loads a skill, the skill and its state are sent to the AI provid
 - **Stripe Payments Europe, Limited** (Ireland), if you subscribe to Plus. We send it your email address. It collects your card details and billing information, processes the payment and tells us whether it went through. For the payment data it keeps for its own purposes, such as fraud prevention and accounting, Stripe's own privacy policy applies (stripe.com/privacy).
 - **GitHub**, if you import skills from a public repository. Your browser asks GitHub for the files directly, so GitHub sees your IP address and the repository you chose. We send it nothing about you.
 - **The AI provider you connect** receives the skills your agent loads, with their state.
+- **The people who have a link you shared** can read the skills it shows, until you revoke it. A person who adds a copy to their account keeps it.
 
 Nobody else receives it.
 
@@ -73,6 +75,7 @@ The AI providers are also American. When your agent loads a skill, the skill and
 - The image of a skill is kept until you replace it, remove it or delete the skill.
 - The checks of a skill are kept until you delete the skill.
 - The tests of a skill are kept until you delete them or delete the skill.
+- A link you share works until you revoke it. It then stops at once and is erased. Deleting a skill removes it from its links. The copies other people added are theirs, and we do not remove them.
 - Sign-in sessions expire 7 days after you last used them. An expired session no longer signs you in.
 - Connected-app access tokens last 1 hour. Refresh tokens last 60 days. After that the app has to be connected again.
 - Request logs are kept by Cloudflare for at most 7 days.
@@ -99,7 +102,7 @@ If you think we handled your data badly, you can complain to the CNIL, the Frenc
 
 ## Deleting your data
 
-You can ask us to delete your account at any time. We delete your account email and name, skills, their state, checks, tests, image and version history, settings and sign-in sessions. See the [support page](support.md) for how.
+You can ask us to delete your account at any time. We delete your account email and name, skills, their state, checks, tests, image and version history, the links you shared, settings and sign-in sessions. See the [support page](support.md) for how.
 
 We may keep the identification data that French law requires hosting providers to keep, for the period the law sets.
 

@@ -8,11 +8,10 @@ Copy rules applied: no catalogue counts, no testimonials or metrics, no reassura
 
 ## Sentences that wait for a feature
 
-A marker such as **[NEEDS SHARE]** ends every line whose feature was not live on 28 December 2026. The marker never goes on screen, and the line is not on the page. Publish it with its feature, then remove the marker here. The README and plugin lines that wait are in [section 7](#7-readme-and-plugin-lines-that-wait).
+A marker such as **[NEEDS CONTEXT]** ends every line whose feature was not live on 28 December 2026. The marker never goes on screen, and the line is not on the page. Publish it with its feature, then remove the marker here. The README and plugin lines that wait are in [section 7](#7-readme-and-plugin-lines-that-wait).
 
 | Marker | Card | What it delivers |
 |---|---|---|
-| NEEDS SHARE | t_470e8cd5 | Sharing by link |
 | NEEDS CONTEXT | t_d34110c1 | A skill active only for one AI or one project |
 
 **What the page may say about a skill.** « Works » is the promise, and the check is what stands behind it. Never write that a skill is proven, guaranteed, certified or tested by Bagaj. Say what happened: the user compared two results and chose.
@@ -223,6 +222,8 @@ Third line: Take them all out as a ZIP whenever you want.
 
 Fourth line: Already have skills? Bring them in from a ZIP, a folder or a public GitHub repository.
 
+Fifth line: Send a skill with a link. The other person reads it and adds their own copy.
+
 **Visual:** the `/settings` page, two toggles.
 
 Footer link row: Privacy · Terms · Support.
@@ -232,7 +233,6 @@ Footer link row: Privacy · Terms · Support.
 Add one only where the layout has room. Each is complete on its own.
 
 - Claude loads the right skill by itself. (Live, not used on the page: no room.)
-- Send a skill with a link. The other person reads it and adds their own copy. **[NEEDS SHARE]**
 - Keep a skill for one AI or one project. It stays out of the way everywhere else. **[NEEDS CONTEXT]**
 
 ---
@@ -278,8 +278,6 @@ Note: Only the current version of each skill counts. Version history is free. Li
 ---
 
 ## 7. README and plugin lines that wait
-
-**README, new section « Share a skill with a link » [NEEDS SHARE]:** Pick the skills and send the link. The other person reads them and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
 
 **README, new section « Use a skill only where it applies » [NEEDS CONTEXT]:** Tie a skill to one AI or one project, and it is not offered elsewhere. Without a context, it stays available everywhere.
 

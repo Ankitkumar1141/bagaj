@@ -15,6 +15,7 @@ One request handler (`worker/index.ts`) with a SQLite database (`DB`) and static
 | `/.well-known/openai-apps-challenge` | OpenAI Apps domain verification (GET) |
 | `/mcp` | MCP server, Streamable HTTP, stateless JSON responses, Bearer token; serves the user's skills natively and as tools |
 | `/privacy`, `/terms`, `/support`, `/legal-notice` | static legal HTML generated from `docs/legal` (bagaj.io only) |
+| `/s/<token>` | the public page of a [share link](#share-links), without third-party scripts |
 | everything else | the React SPA |
 
 Production: `https://bagaj.io` (`APP_ORIGIN`, Workers Custom Domain). `ALT_ORIGINS` lists extra origins served with their own OAuth metadata, so `https://backpack.chtatar-zacaria.workers.dev` keeps working for existing connections. Secret: `AUTH_SECRET` (`wrangler secret put AUTH_SECRET`; `.dev.vars` locally).
@@ -138,6 +139,18 @@ A user brings existing skills in at once and takes all of them out at any time (
 
 A new version keeps the skill's history, state, checks, tests and image, and its note says where it came from.
 
+## Share links
+
+A user picks skills and sends a link; the other person reads them without an account and adds their own copy (`../IDEA.md`, decision 38). Code: `worker/shares.ts`, `web/src/SharePage.tsx` (owner), `web/src/SharedPage.tsx` (recipient).
+
+- **A link is a list of (skill, version).** It serves the version that was current when it was created; later changes to the skill do not show. The owner sees the full texts first and the request carries the versions shown: if one changed since, nothing is shared (409 `conflict`).
+- **What comes out:** `{ name, description, content }` for each skill of the link, and nothing else. The description is read from the shared text, not from the current one. Never the owner, the version number, dates, history, state, checks, tests, image or another skill.
+- **Warnings before sharing** (`web/src/lib/import.ts`): lines that look like a key, a password, an email address or a phone number are shown. It is a help, not a filter: it misses things, and it does not block.
+- **Address:** `/s/` and 32 random bytes. The token is stored as is, so that the owner can copy the link again. Anyone who has the address can read the page. The page is `noindex`, sends no path as referrer, and is served without the scripts of bagaj.io (visit count, failure reports, feedback), because they would send the address elsewhere. Cloudflare's request logs do hold it, for 7 days at most.
+- **End:** revoking deletes the link, and the next request gets a 404, the same as for an address that never existed. Deleting a skill takes it out of its links. Copies already added stay with their owner. 100 active links per account; a link holds what an import accepts (500 skills, 5 MB).
+- **The text is someone else's.** It is shown as plain text, never as Markdown: no remote image is loaded, no HTML comment is hidden, and invisible characters are written out (`[U+202E]`). A notice says the skills come from someone else, on the reading page and again in the import preview. Adding uses the normal [import](#import-and-export), so nothing is overwritten without a choice, and the plan limits apply.
+- A visitor without an account signs up on the same page (`?add=1`) and lands on the preview.
+
 ## Web API (JSON, session cookie, same origin)
 
 | Method | Path | Body | Response |
@@ -159,6 +172,10 @@ A new version keeps the skill's history, state, checks, tests and image, and its
 | GET | `/api/export` | | ZIP of every skill as `<name>/SKILL.md` |
 | POST | `/api/import/preview` | `{ texts }` | `{ items: [{ name, description, status, version, suggestion, reason }] }`, same order as `texts` |
 | POST | `/api/import` | `{ skills: [{ name, content, version }], note? }` | `{ created, updated }`, or 409 `conflict` / `limit_reached` with `names` |
+| GET | `/api/shares` | | `{ shares: [{ token, createdAt, skills: [{ name, version }] }] }`, newest first |
+| POST | `/api/shares` | `{ skills: [{ name, version }] }` | `{ share }`; 409 `conflict` with `names` when a version is no longer the current one, 409 `limit_reached` |
+| DELETE | `/api/shares/:token` | | `{ ok: true }` or 404 |
+| GET | `/api/shared/:token` | public, no session | `{ skills: [{ name, description, content }] }` or 404 |
 | GET | `/api/usage` | | `{ plan, skills, characters, limits: { skills, characters } }` |
 | GET | `/api/admin/grants` | verified admin only | `{ grants: [{ email, createdAt }] }`, newest first |
 | POST | `/api/admin/grants` | verified admin only; `{ email }` | `{ grant: { email, createdAt } }` |
@@ -364,7 +381,7 @@ Limits:
 
 The app and landing share the dark tokens in `web/src/landing/tokens.css`.
 
-React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) + motion. Pages: `/` (landing with sign in / sign up; sign-in only on a self-hosted copy), `/skills`, `/skills/:name` (Write / Preview, State, Checks, History; the open tab is in the URL: `?tab=state`, `?tab=checks`, `?tab=history`), `/import`, `/connect`, `/settings`, `/authorize` (OAuth consent).
+React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) + motion. Pages: `/` (landing with sign in / sign up; sign-in only on a self-hosted copy), `/skills`, `/skills/:name` (Write / Preview, State, Checks, History; the open tab is in the URL: `?tab=state`, `?tab=checks`, `?tab=history`), `/import`, `/share` (choose, then `?skills=a,b` to check before sharing), `/s/:token` (public), `/connect`, `/settings`, `/authorize` (OAuth consent).
 
 ## Checks
 

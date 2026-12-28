@@ -106,6 +106,9 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
   assert.equal(await (await fetch(origin)).text(), "INDEX");
   assert.equal(await (await fetch(origin + "/missing")).text(), "INDEX");
   assert.equal(await (await fetch(origin + "/_headers")).text(), "INDEX");
+  const shared = await fetch(origin + "/s/any");
+  assert.equal(await shared.text(), "INDEX");
+  assert.equal(shared.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.equal(await (await fetch(origin + "/..%2f..")).text(), "INDEX");
   const asset = await fetch(origin + "/assets/x.js");
   assert.match(asset.headers.get("content-type")!, /javascript/);

@@ -7,6 +7,7 @@ import { getChecks } from "./checks";
 import { getTests, deleteTest } from "./tests";
 import { consent, validateRequest } from "./oauth";
 import { previewImport, importSkills, exportSkills } from "./import";
+import { createShare, listShares, readShare, revokeShare } from "./shares";
 import {
   DomainError,
   deleteSkill,
@@ -27,15 +28,28 @@ export async function handleApi(
   user: { id: string; email: string; name: string; emailVerified: boolean } | null,
 ) {
   try {
+    const url = new URL(request.url),
+      path = url.pathname,
+      method = request.method;
+    if (path.startsWith("/api/shared/") && method === "GET")
+      return Response.json(await readShare(env.DB, path.slice("/api/shared/".length)));
     if (!user) throw new DomainError(401, "unauthorized", "Please sign in.");
     if (
       !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
       request.headers.get("origin") !== env.APP_ORIGIN
     )
       throw new DomainError(403, "forbidden", "Requests must come from this application.");
-    const url = new URL(request.url),
-      path = url.pathname,
-      method = request.method;
+    if (path === "/api/shares" && method === "GET")
+      return Response.json({ shares: await listShares(env.DB, user.id) });
+    if (path === "/api/shares" && method === "POST")
+      return Response.json({
+        share: await createShare(env.DB, user.id, (await objectBody(request)).skills),
+      });
+    const share = path.match(/^\/api\/shares\/([^/]+)$/);
+    if (share && method === "DELETE") {
+      await revokeShare(env.DB, user.id, share[1]);
+      return Response.json({ ok: true });
+    }
     if (path === "/api/me" && method === "GET")
       return Response.json({
         user: { id: user.id, email: user.email, name: user.name, admin: isAdmin(env, user) },

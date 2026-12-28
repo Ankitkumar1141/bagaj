@@ -14,6 +14,7 @@ Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que vo
 - **Les vérifications d'une compétence**, si vous en faites. Une vérification compare une tâche faite sans la compétence, puis avec elle. Nous gardons votre choix, la version de la compétence, l'application d'IA utilisée et les dates. Le résultat écrit sans la compétence passe par Bagaj, pour que nous puissions nous assurer qu'il existe avant de donner la compétence à votre IA. Nous ne l'enregistrons pas et ne le journalisons pas. Le résultat écrit avec la compétence ne nous est jamais envoyé.
 - **Les tests d'une compétence.** Quand vous corrigez votre IA pour de bon, elle peut enregistrer le cas comme test : une courte description de la situation et le résultat que vous attendez. Elle a pour consigne de ne pas y mettre d'informations personnelles. Nous gardons le test, sa réussite ou son échec pour chaque version de la compétence, l'application d'IA qui l'a rejoué et les dates. Quand votre IA rejoue les tests, ses réponses passent par Bagaj, pour qu'elle ne reçoive les résultats attendus qu'ensuite. Nous n'enregistrons pas ces réponses et ne les journalisons pas. Vous pouvez supprimer un test sur la page de la compétence.
 - **Les compétences que vous importez.** Votre navigateur ouvre le ZIP ou le dossier que vous choisissez et ne nous envoie que le texte de chaque `SKILL.md`. Les autres fichiers ne nous sont jamais envoyés.
+- **Les liens que vous partagez.** Quand vous créez un lien vers certaines de vos compétences, nous gardons le lien, sa date et la version des compétences qu'il montre. Toute personne qui a le lien peut lire le nom, la description et le texte de ces compétences, sans compte. Elle ne voit ni votre nom, ni votre e-mail, ni l'état, l'historique, les vérifications, les tests ou l'image des compétences. Nous demandons aux moteurs de recherche de ne pas référencer la page.
 - **Vos réglages**, par exemple si les mises à jour des compétences s'appliquent automatiquement et si les citations mot pour mot sont autorisées. Nous gardons aussi la fréquence à laquelle votre IA propose un ménage de vos compétences, la date de sa dernière proposition et celle de votre dernier ménage.
 - **Les sessions de connexion.** Pour chaque session, nous enregistrons l'adresse IP et le user agent du navigateur d'où elle a été ouverte. Nous les utilisons pour vous garder connecté et protéger votre compte.
 - **Les applications d'IA connectées.** Pour chaque application que vous connectez à Bagaj (Claude, ChatGPT ou autre), nous gardons son nom, la date de connexion et la date de dernière utilisation. Nous gardons aussi les jetons d'accès qui lui permettent d'atteindre vos compétences, sous forme hachée.
@@ -42,7 +43,7 @@ Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowled
 
 ## Base légale
 
-- **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences, leur état, leurs vérifications, leurs tests et leur image, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
+- **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences, leur état, leurs vérifications, leurs tests et leur image, liens partagés, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
 - **Pour assurer la sécurité du service** (adresse IP et user agent de vos sessions, journaux de requêtes). Nous avons un intérêt légitime à protéger les comptes et à repérer les pannes. Vous pouvez vous y opposer (voir « Vos droits »).
 - **Pour mesurer l'usage** (comptage des visites, événements d'usage et signalements de panne ci-dessus). Nous avons un intérêt légitime à savoir si Bagaj est utile et ce qu'il faut améliorer. Vous pouvez vous y opposer (voir « Vos droits »).
 
@@ -57,6 +58,7 @@ Quand votre agent charge une compétence, celle-ci et son état sont envoyés au
 - **Stripe Payments Europe, Limited** (Irlande), si vous vous abonnez à Plus. Nous lui envoyons votre adresse e-mail. Il recueille votre carte bancaire et vos informations de facturation, traite le paiement et nous indique s'il a abouti. Pour les données de paiement qu'il conserve pour ses propres besoins, comme la prévention de la fraude et la comptabilité, la politique de confidentialité de Stripe s'applique (stripe.com/privacy).
 - **GitHub**, si vous importez des compétences depuis un dépôt public. Votre navigateur demande les fichiers directement à GitHub, qui voit donc votre adresse IP et le dépôt choisi. Nous ne lui envoyons rien à votre sujet.
 - **Le fournisseur d'IA que vous connectez** reçoit les compétences que votre agent charge, avec leur état.
+- **Les personnes qui ont un lien que vous avez partagé** peuvent lire les compétences qu'il montre, jusqu'à ce que vous le révoquiez. Une personne qui en ajoute une copie à son compte la garde.
 
 Personne d'autre ne les reçoit.
 
@@ -73,6 +75,7 @@ Les fournisseurs d'IA sont aussi américains. Quand votre agent charge une comp�
 - L'image d'une compétence est conservée jusqu'à ce que vous la remplaciez, la retiriez ou supprimiez la compétence.
 - Les vérifications d'une compétence sont conservées jusqu'à ce que vous supprimiez la compétence.
 - Les tests d'une compétence sont conservés jusqu'à ce que vous les supprimiez ou que vous supprimiez la compétence.
+- Un lien partagé fonctionne jusqu'à ce que vous le révoquiez. Il s'arrête alors aussitôt et il est effacé. Supprimer une compétence la retire de ses liens. Les copies ajoutées par d'autres personnes leur appartiennent, et nous ne les supprimons pas.
 - Les sessions de connexion expirent 7 jours après leur dernière utilisation. Une session expirée ne vous connecte plus.
 - Les jetons d'accès des applications connectées durent 1 heure. Les jetons de renouvellement durent 60 jours. Passé ce délai, l'application doit être reconnectée.
 - Les journaux de requêtes sont conservés par Cloudflare 7 jours au maximum.
@@ -99,7 +102,7 @@ Si vous estimez que nous avons mal traité vos données, vous pouvez adresser un
 
 ## Suppression de vos données
 
-Vous pouvez nous demander de supprimer votre compte à tout moment. Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leurs vérifications, leurs tests, leur image et leur historique de versions, vos réglages et vos sessions de connexion. La [page de support](support.md) explique comment faire.
+Vous pouvez nous demander de supprimer votre compte à tout moment. Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leurs vérifications, leurs tests, leur image et leur historique de versions, les liens que vous avez partagés, vos réglages et vos sessions de connexion. La [page de support](support.md) explique comment faire.
 
 Nous pouvons conserver les données d'identification que la loi française impose aux hébergeurs de garder, pendant la durée qu'elle fixe.
 

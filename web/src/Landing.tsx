@@ -373,6 +373,7 @@ export function Landing({
               Already have skills? Bring them in from a ZIP, a folder or a public GitHub repository.
               Take them all out as a ZIP whenever you want.
             </p>
+            <p>Send a skill with a link. The other person reads it and adds their own copy.</p>
           </div>
           <div className="settings-visual">
             <div className="visual-label">get_settings()</div>

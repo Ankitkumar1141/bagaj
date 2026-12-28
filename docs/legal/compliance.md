@@ -342,7 +342,7 @@ Source: Regulation (EU) 2022/2065, <http://publications.europa.eu/resource/celex
 
 **Verified definitions.** Hosting service: "consisting of the storage of information provided by, and at the request of, a recipient of the service" (Art. 3(g)(iii)). Online platform: a hosting service that "stores and disseminates information to the public" (Art. 3(i)), where dissemination means making information available "to a potentially unlimited number of third parties" (Art. 3(k)).
 
-**Inference.** Bagaj is a **hosting service** and **not an online platform**: a skill is served only to its owner's own agents. The platform duties (Section 3) do not apply.
+**Inference.** Bagaj is a **hosting service** and **not an online platform**: a skill is served to its owner's own agents and, since 28 December 2026, to the people who hold a link its owner created. These pages are not listed, searchable or indexed. A link can still be forwarded or posted in public, so a lawyer could see dissemination there; micro and small enterprises are exempt from most platform duties (Art. 19, not re-read for this note). The platform duties (Section 3) do not apply. A public directory of skills would reopen this point.
 
 | Duty | Applies? | Bagaj today | Fix |
 |---|---|---|---|
@@ -355,7 +355,7 @@ Source: Regulation (EU) 2022/2065, <http://publications.europa.eu/resource/celex
 | Art. 17: "a clear and specific statement of reasons" when content is removed or an account suspended | Yes | Not stated | Add to the terms: when we suspend an account or remove a skill, we tell you why and how to contest |
 | Art. 18: inform the police of a suspected "criminal offence involving a threat to the life or safety of a person" | Yes | n/a | Line in Annex B |
 
-Because skills are private, notices from third parties will be rare. The duties still exist and cost four sentences in total. They are folded into L1 (legal notice page) and the terms rewrite P3.
+Since shared links exist, a third party can see a skill and report it: the support page says how. Otherwise skills are private and notices will be rare. The duties still exist and cost four sentences in total. They are folded into L1 (legal notice page) and the terms rewrite P3.
 
 ## 8. Directory policies
 
@@ -418,8 +418,8 @@ Controller: [legal name and address, see L1], trading as HaveSomeCode. Contact: 
 | Purpose | Create the account, sign the user in, answer requests | Store the user's skills and serve them to the AI apps the user connects | Keep sessions, protect accounts, diagnose errors |
 | Legal basis | Contract (Art. 6(1)(b)) | Contract (Art. 6(1)(b)) | Legitimate interest (Art. 6(1)(f)) |
 | People | Users | Users; other people a user mentions in a skill | Users and visitors |
-| Data | Name, email, password hash, Google account identifier and profile picture, settings | Skill text, version history, state, checks, tests and image, connected app name, connection date, last-used date, hashed tokens | Session IP address and user agent, Cloudflare request logs |
-| Recipients | Cloudflare (processor); Google when the user chooses Google sign-in | Cloudflare (processor); the AI provider the user connects | Cloudflare (processor) |
+| Data | Name, email, password hash, Google account identifier and profile picture, settings | Skill text, version history, state, checks, tests and image, share links, connected app name, connection date, last-used date, hashed tokens | Session IP address and user agent, Cloudflare request logs |
+| Recipients | Cloudflare (processor); Google when the user chooses Google sign-in | Cloudflare (processor); the AI provider the user connects; anyone holding a link the user created | Cloudflare (processor) |
 | Transfers outside the EU | Cloudflare, Inc. (US): Data Privacy Framework and standard contractual clauses in Cloudflare's DPA | Same; AI provider in the US at the user's request | Same |
 | Retention | Until account deletion [plus any legal retention, question 1] | Until the user deletes the skill or the account; access tokens 1 hour, refresh tokens 60 days | Sessions 7 days after last use; logs 3 days |
 | Security | HTTPS, encryption at rest (Cloudflare D1), hashed passwords and tokens | Same; access by OAuth 2.1 with PKCE, per-user tokens | Same |

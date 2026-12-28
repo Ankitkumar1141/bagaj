@@ -1509,6 +1509,92 @@ html:has(.import-bar) {
     padding: 16px;
   }
 }
+/* Share by link: the owner's page and the public one. */
+.menu-item,
+.dialog .button {
+  min-height: 44px;
+}
+a.menu-item {
+  display: block;
+}
+.share-page .wordmark {
+  min-height: 44px;
+  margin-bottom: 32px;
+}
+/* The public page has no Shell around it to hold the two apart. */
+main.share-page .back {
+  display: flex;
+  width: fit-content;
+}
+.share-page h1[tabindex]:focus {
+  outline: none;
+}
+.share-page .import-row h2 {
+  font: 600 1rem/1.5 var(--mono);
+}
+.share-skeleton {
+  display: grid;
+  gap: 14px;
+  min-height: 80px;
+  align-content: center;
+}
+.share-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 48px;
+}
+.share-links > .button {
+  justify-self: start;
+}
+.share-new {
+  border-color: var(--tag);
+}
+.share-ready {
+  margin-bottom: 12px;
+  color: var(--forest-bright);
+}
+.share-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.share-page .prompt-copy {
+  margin: 4px 0 12px;
+  font-size: 0.85rem;
+}
+.share-page .import-secret ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.share-page .import-secret code {
+  display: block;
+  color: var(--paper-dim);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}
+.share-page .legal-footer {
+  flex-wrap: wrap;
+}
+.share-page .legal-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+.share-page .auth-card .tab-row button,
+.share-page .auth-card .input {
+  min-height: 44px;
+}
+/* On touch a swipe that starts on a text must scroll the page, so texts are not boxed. */
+@media (pointer: coarse), (max-width: 700px) {
+  .share-page .import-scroll {
+    max-height: none;
+  }
+}
 /* Install picker shared by the app and landing. */
 .install-tabs {
   display: flex;

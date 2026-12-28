@@ -1,31 +1,32 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { motion } from "motion/react";
 import { createTwoFilesPatch } from "diff";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { api, ApiError, message, type ImportItem, type Usage } from "@/lib/api";
-import { readFolder, readGitHub, readZipFile, type Found } from "@/lib/import";
+import { readFolder, readGitHub, readZipFile, visible, type Found } from "@/lib/import";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { DiffView } from "@/components/DiffView";
 import { ErrorLine } from "@/components/ErrorLine";
 import { withName } from "../../worker/frontmatter";
 
 type Choice = { take: boolean; mode: "skip" | "version" | "rename"; name: string };
-type Source = {
+export type Source = {
   label: string;
-  github: boolean;
+  /** A warning about where the texts come from. */
+  note?: string;
   found: Found[];
   items: ImportItem[];
   usage: Usage | null;
 };
-type Done = { created: number; updated: number; names: string[] };
+export type Done = { created: number; updated: number; names: string[] };
 
 const NAME = "[a-z0-9]+(?:-[a-z0-9]+)*";
-const validName = new RegExp(`^${NAME}$`);
+export const validName = new RegExp(`^${NAME}$`);
 const folders = "webkitdirectory" in document.createElement("input");
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // fetch() rejects with a TypeError when the network fails; its message means nothing to people.
-const problem = (e: unknown) =>
+export const problem = (e: unknown) =>
   e instanceof TypeError ? "Bagaj could not be reached. Try again." : message(e);
 const defaultChoice = (found: Found, item: ImportItem): Choice => ({
   take: !found.secrets.length,
@@ -34,7 +35,7 @@ const defaultChoice = (found: Found, item: ImportItem): Choice => ({
 });
 
 /** One item per found skill, in the same order; unreadable files never reach the server. */
-async function preview(found: Found[]): Promise<ImportItem[]> {
+export async function preview(found: Found[]): Promise<ImportItem[]> {
   const { items } = await api.previewImport(found.flatMap((f) => f.text ?? []));
   let next = 0;
   return found.map((f) =>
@@ -68,15 +69,15 @@ export function ImportPage() {
 
   async function read(
     name: string,
-    github: boolean,
     load: () => Promise<{ label: string; found: Found[] }>,
+    note?: string,
   ) {
     setError("");
     setReading(name);
     try {
       const { label, found } = await load();
       const [items, usage] = await Promise.all([preview(found), api.usage().catch(() => null)]);
-      setSource({ label, github, found, items, usage });
+      setSource({ label, note, found, items, usage });
     } catch (e) {
       setError(problem(e));
     } finally {
@@ -145,7 +146,7 @@ export function ImportPage() {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (file)
-                    void read(file.name, false, async () => ({
+                    void read(file.name, async () => ({
                       label: file.name,
                       found: await readZipFile(file),
                     }));
@@ -162,7 +163,7 @@ export function ImportPage() {
                   e.target.value = "";
                   if (!files.length) return;
                   const label = files[0].webkitRelativePath.split("/")[0] || "your folder";
-                  void read(label, false, async () => ({ label, found: await readFolder(files) }));
+                  void read(label, async () => ({ label, found: await readFolder(files) }));
                 }}
               />
             </div>
@@ -170,7 +171,11 @@ export function ImportPage() {
               className="form-stack"
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
-                void read(url.trim(), true, () => readGitHub(url));
+                void read(
+                  url.trim(),
+                  () => readGitHub(url),
+                  "Your AI will follow these texts. Read the ones you did not write.",
+                );
               }}
             >
               <label>
@@ -200,16 +205,18 @@ export function ImportPage() {
   );
 }
 
-function Review({
+export function Review({
   source,
+  back = "Choose another source",
   onReset,
   onDone,
 }: {
   source: Source;
+  back?: string;
   onReset: () => void;
   onDone: (done: Done) => void;
 }) {
-  const { label, github, found } = source;
+  const { label, note, found } = source;
   const [items, setItems] = useState(source.items);
   const [usage, setUsage] = useState(source.usage);
   const [choices, setChoices] = useState(() =>
@@ -347,14 +354,10 @@ function Review({
           {files > 0 && <p className="muted">{count(files, "file")} not imported</p>}
         </div>
         <Button variant="secondary" disabled={busy} onClick={onReset}>
-          Choose another source
+          {back}
         </Button>
       </div>
-      {github && (
-        <p className="import-note">
-          Your AI will follow these texts. Read the ones you did not write.
-        </p>
-      )}
+      {note && <p className="import-note">{note}</p>}
       <fieldset className="import-groups" disabled={busy}>
         {conflicts.length > 0 && (
           <section>
@@ -470,7 +473,7 @@ function Review({
                     />
                     <span>
                       <strong className="mono">{row.item.name}</strong>
-                      <span className="muted">{row.item.description}</span>
+                      <span className="muted">{visible(row.item.description ?? "")}</span>
                     </span>
                   </label>
                   {mark(row)}
@@ -548,17 +551,20 @@ function Review({
 function Fold({
   summary,
   keep,
+  initial = false,
   children,
 }: {
   summary: string;
   keep?: boolean;
+  initial?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initial);
   const [seen, setSeen] = useState(false);
   return (
     <details
       className="import-fold"
+      open={initial}
       onToggle={(e) => {
         setOpen(e.currentTarget.open);
         if (e.currentTarget.open) setSeen(true);
@@ -592,15 +598,40 @@ function Secrets({ found: { secrets }, conflict }: { found: Found; conflict?: bo
   );
 }
 
+/** A skill's text as plain text, never as Markdown or HTML: it may come from someone else. */
+export function SkillText({
+  text,
+  about = "",
+  open,
+}: {
+  text: string;
+  /** Shown beside the text, so checked for hidden characters too. */
+  about?: string;
+  open?: boolean;
+}) {
+  const shown = useMemo(() => visible(text), [text]);
+  return (
+    <>
+      {(shown !== text || visible(about) !== about) && (
+        <p className="import-secret">
+          <TriangleAlert size={17} aria-hidden="true" />
+          <span>This text contains invisible characters, shown as [U+…].</span>
+        </p>
+      )}
+      <Fold summary="Read the text" initial={open}>
+        <pre className="full-text import-scroll" tabIndex={0} aria-label="Text of the skill">
+          {shown}
+        </pre>
+      </Fold>
+    </>
+  );
+}
+
 /** The text of a skill and the files left beside it. */
 function Texts({ found: { text, files } }: { found: Found }) {
   return (
     <>
-      <Fold summary="Read the text">
-        <pre className="full-text import-scroll" tabIndex={0} aria-label="Text of the skill">
-          {text}
-        </pre>
-      </Fold>
+      <SkillText text={text ?? ""} />
       {files.length > 0 && (
         <Fold summary={`${count(files.length, "file")} not imported`}>
           <p className="muted">
@@ -630,7 +661,16 @@ function Changes({ name, text }: { name: string; text: string }) {
       .then(({ skill }) => {
         const path = `${name}/SKILL.md`;
         if (active)
-          setDiff(createTwoFilesPatch(path, path, skill.content, text, "current", "imported"));
+          setDiff(
+            createTwoFilesPatch(
+              path,
+              path,
+              visible(skill.content),
+              visible(text),
+              "current",
+              "imported",
+            ),
+          );
       })
       .catch((e) => {
         if (active) setError(problem(e));
@@ -661,7 +701,7 @@ function Changes({ name, text }: { name: string; text: string }) {
   );
 }
 
-function Success({ done, onMore }: { done: Done; onMore: () => void }) {
+export function Success({ done, onMore }: { done: Done; onMore?: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -691,9 +731,11 @@ function Success({ done, onMore }: { done: Done; onMore: () => void }) {
         <Link className="button button-primary" to="/skills">
           See my skills
         </Link>
-        <Button variant="secondary" onClick={onMore}>
-          Import more
-        </Button>
+        {onMore && (
+          <Button variant="secondary" onClick={onMore}>
+            Import more
+          </Button>
+        )}
       </div>
     </Card>
   );

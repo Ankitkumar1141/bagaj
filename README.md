@@ -59,6 +59,10 @@ Once a month, or after ten corrections, your AI offers to clean up: rules that r
 
 Import skills from a ZIP, a folder or a public GitHub repository, with a preview before anything is saved. Export all of them as a ZIP of `<name>/SKILL.md`, which Claude Code and Codex read as is. Bagaj stores the text of each skill; scripts and templates next to it are listed as not imported.
 
+### Share a skill with a link
+
+Pick the skills and send the link. The other person reads them and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
+
 ### One URL for every AI
 
 Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI. Claude loads them by itself, through the MCP Skills extension.

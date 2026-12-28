@@ -50,6 +50,8 @@ import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
 import { ChecksBadge, SkillChecksTab } from "@/components/SkillChecks";
 import { ErrorLine } from "@/components/ErrorLine";
 import { ImportPage } from "@/ImportPage";
+import { SharePage } from "@/SharePage";
+import { SharedPage } from "@/SharedPage";
 import { CopyBlock, InstallPicker, Landing } from "@/Landing";
 import { homeRedirect, safeNext } from "@/lib/home";
 import { selfHosted, instanceOrigin } from "@/lib/self-hosted";
@@ -343,6 +345,22 @@ function Home() {
     />
   );
 }
+function Shared() {
+  const { token = "" } = useParams();
+  const { user, loading } = useContext(Auth);
+  return (
+    <SharedPage
+      key={token}
+      user={user}
+      loading={loading}
+      footer={<LegalFooter />}
+      authCard={
+        // AuthCard refreshes the account itself, and the page follows.
+        <AuthCard callbackURL={`/s/${encodeURIComponent(token)}?add=1`} onSuccess={() => {}} />
+      }
+    />
+  );
+}
 function Shell({ children }: { children: ReactNode }) {
   const { user, loading, error, refresh } = useContext(Auth);
   const location = useLocation();
@@ -446,6 +464,11 @@ function Skills() {
           <Link to="/import" className="button button-secondary">
             Import
           </Link>
+          {!!skills?.length && (
+            <Link to="/share" className="button button-secondary">
+              Share
+            </Link>
+          )}
           {!!skills?.length && (
             <Button
               variant="secondary"
@@ -979,6 +1002,9 @@ function SkillDetail() {
             </Dropdown.Trigger>
             <Dropdown.Portal>
               <Dropdown.Content className="menu" align="end">
+                <Dropdown.Item className="menu-item" asChild>
+                  <Link to={`/share?skills=${encodeURIComponent(skill.name)}`}>Share</Link>
+                </Dropdown.Item>
                 <AlertDialog.Trigger asChild>
                   <Dropdown.Item
                     className="menu-item danger-text"
@@ -1828,6 +1854,15 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/authorize" element={<Authorize />} />
+        <Route path="/s/:token" element={<Shared />} />
+        <Route
+          path="/share"
+          element={
+            <Shell>
+              <SharePage />
+            </Shell>
+          }
+        />
         <Route
           path="/skills"
           element={

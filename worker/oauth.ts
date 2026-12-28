@@ -20,7 +20,7 @@ const headers = {
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
 const error = (code: string, status = 400) =>
   json({ error: code, message: code.replaceAll("_", " ") }, status);
-const mint = () =>
+export const mint = () =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")

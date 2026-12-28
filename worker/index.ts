@@ -39,7 +39,10 @@ export default {
     if (!headers.has("Referrer-Policy"))
       headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-    if (new URL(request.url).pathname.startsWith("/api/")) headers.set("Cache-Control", "no-store");
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/")) headers.set("Cache-Control", "no-store");
+    if (path.startsWith("/s/") || path.startsWith("/api/shared/"))
+      headers.set("X-Robots-Tag", "noindex, nofollow");
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
@@ -59,6 +62,20 @@ async function signupsOpen(env: Env) {
 
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname: path, origin: here } = new URL(request.url);
+  if (path.startsWith("/s/") && (request.method === "GET" || request.method === "HEAD")) {
+    // Third-party scripts must not run on a page whose address contains a secret.
+    const html = (
+      await (await env.ASSETS.fetch(new Request(new URL("/", request.url)))).text()
+    ).replace(/\s*<!-- bagaj.io only -->[\s\S]*?<!-- \/bagaj.io only -->/g, "");
+    return new Response(request.method === "HEAD" ? null : html, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        // Not "same-origin": the legal pages count visits, with the address the visitor came from.
+        "referrer-policy": "origin",
+      },
+    });
+  }
   const registration = request.method === "POST" && path === "/oauth/register";
   const authAttempt =
     request.method === "POST" &&

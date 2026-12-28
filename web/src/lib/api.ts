@@ -6,6 +6,12 @@ export type ImportItem = {
   suggestion: string | null;
   reason: string | null;
 };
+export type Share = {
+  token: string;
+  createdAt: number;
+  skills: { name: string; version: number }[];
+};
+export type SharedSkill = { name: string; description: string; content: string };
 export type User = { id: string; email: string; name: string; admin?: boolean };
 export type Grant = { email: string; createdAt: number };
 export type Skill = {
@@ -163,6 +169,13 @@ export const api = {
     if (!response.ok) throw await failure(response);
     return response.blob();
   },
+  shares: () => request<{ shares: Share[] }>("/api/shares"),
+  createShare: (skills: Share["skills"]) =>
+    request<{ share: Share }>("/api/shares", "POST", { skills }),
+  revokeShare: (token: string) =>
+    request<{ ok: true }>(`/api/shares/${encodeURIComponent(token)}`, "DELETE"),
+  shared: (token: string) =>
+    request<{ skills: SharedSkill[] }>(`/api/shared/${encodeURIComponent(token)}`),
   me: () => request<{ user: User }>("/api/me"),
   grants: () => request<{ grants: Grant[] }>("/api/admin/grants"),
   addGrant: (email: string) => request<{ grant: Grant }>("/api/admin/grants", "POST", { email }),

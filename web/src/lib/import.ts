@@ -37,6 +37,39 @@ export function findSecrets(text: string): Found["secrets"] {
     return [{ line: i + 1, kind: /^(?:p|m)/i.test(label) ? "password" : "key" }];
   });
 }
+const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@((?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24})/gi;
+const EXAMPLE_DOMAIN = /(?:^|\.)example\.(?:com|org|net)$|\.(?:example|test|invalid)$/i;
+// International, French (one same separator throughout) and US ways of writing a number.
+const PHONE = [
+  /(?<![\w+])\+\d{1,3}(?:[ .-]?\(0\))?(?:[ .-]?\d){6,14}(?!\w)/g,
+  /(?<![\w.,+-])0[1-9](?:([ .-])\d\d(?:\1\d\d){3}|\d{8})(?!\w|[.,-]\d)/g,
+  /(?<![\w.+-])(?:\(\d{3}\) ?\d{3}[ .-]|\d{3}([.-])\d{3}\1)\d{4}(?!\w|[.-]\d)/g,
+];
+
+/** Lines that hold an email address or a phone number. */
+export function findContacts(text: string): { line: number; kind: "email" | "phone" }[] {
+  return text.split(/\r?\n/).flatMap((line, i) => {
+    const found: { line: number; kind: "email" | "phone" }[] = [];
+    if ([...line.matchAll(EMAIL)].some(([, domain]) => !EXAMPLE_DOMAIN.test(domain)))
+      found.push({ line: i + 1, kind: "email" });
+    const digits = (value: string) => value.replace(/\D/g, "").length;
+    if (PHONE.some((way) => line.match(way)?.some((n) => digits(n) >= 9 && digits(n) <= 15)))
+      found.push({ line: i + 1, kind: "phone" });
+    return found;
+  });
+}
+
+// Not U+200C, U+200D or variation selectors: emoji and several scripts need them.
+const HIDDEN =
+  /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+
+/** The text with its invisible characters written out, for reading only: they can carry instructions. */
+export const visible = (text: string) =>
+  text.replace(
+    HIDDEN,
+    (c) => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`,
+  );
+
 async function readSkill(file: SourceFile): Promise<Pick<Found, "text" | "problem" | "secrets">> {
   const refuse = (problem: string) => ({ text: null, problem, secrets: [] });
   if (file.size > limit) return refuse(TOO_LARGE);
