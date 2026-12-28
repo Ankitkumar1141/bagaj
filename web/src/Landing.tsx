@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api } from "./lib/api";
 import { Hero } from "./landing/Hero";
 import { How } from "./landing/How";
+import { checkPrompt } from "./landing/check";
 import { installTools } from "./landing/install";
 import { instanceOrigin } from "./lib/self-hosted";
 import claude from "./landing/logos/claude-color.svg";
@@ -15,7 +16,19 @@ import "./landing/landing.css";
 
 const logos: Record<string, string> = { claude, codex, openai, gemini, copilot };
 const monochrome = new Set(["openai", "copilot"]);
-const prompt = "Here are 3 texts I wrote. Build my voice skill in Bagaj.";
+const firstMessages = [
+  {
+    before: "Then send your AI:",
+    text: "Ask me how I do a task I often give you, then save it as a skill in Bagaj.",
+    after: "and answer its questions.",
+  },
+  {
+    before: "To make it write like you, send",
+    text: "Here are 3 texts I wrote. Build my voice skill in Bagaj.",
+    after: "and paste your texts.",
+  },
+  { before: "Once the skill is saved, open a new conversation and send", text: checkPrompt },
+];
 // Pricing copy: docs/landing/script.md section 4b. Limits decided by Zacaria (2 Dec 2026);
 // only the current version of each skill counts. Add a plan or a limits line here, the cards follow.
 type Plan = {
@@ -31,7 +44,7 @@ const plans: Plan[] = [
   {
     name: "Personal",
     price: "Free",
-    line: "Your own skills, your own writing, in every AI you use.",
+    line: "Your own skills, in every AI you connect.",
     limits: "25 skills · 150,000 characters",
     action: { label: "Create your account", create: true },
   },
@@ -65,7 +78,13 @@ function InlineCode({ text }: { text: string }) {
     </>
   );
 }
-export function CopyBlock({ text, inline = false }: { text: string; inline?: boolean }) {
+export function CopyBlock({
+  text,
+  inline,
+}: {
+  text: string;
+  inline?: { before: string; after?: string };
+}) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
   const code = useRef<HTMLElement>(null);
@@ -109,7 +128,8 @@ export function CopyBlock({ text, inline = false }: { text: string; inline?: boo
     <div className={inline ? "prompt-copy" : "copy-block"}>
       {inline ? (
         <p>
-          Then send your AI: <code ref={code}>{text}</code> and paste your texts.
+          {inline.before} <code ref={code}>{text}</code>
+          {inline.after && ` ${inline.after}`}
         </p>
       ) : (
         <pre>
@@ -183,7 +203,9 @@ export function InstallPicker() {
           </p>
         )}
       </div>
-      <CopyBlock text={prompt} inline />
+      {firstMessages.map(({ text, ...inline }) => (
+        <CopyBlock key={text} text={text} inline={inline} />
+      ))}
     </>
   );
 }
@@ -265,8 +287,68 @@ export function Landing({
       <main>
         <Hero action={signedIn ? "Open my skills" : "Create your account"} onAction={create} />
         <How />
+        <section id="proof" className="lp-section proof-section">
+          <div className="lp-kicker">02 — PROOF</div>
+          <h2>
+            If a skill doesn't help, you'll <em>see it.</em>
+          </h2>
+          <p className="section-intro">
+            Each skill's page shows what you chose, on which version and with which AI.
+          </p>
+          <div className="proof-visual">
+            <picture>
+              <source
+                media="(max-width: 760px)"
+                srcSet="/landing/checks-390.webp"
+                width="764"
+                height="1607"
+              />
+              <img
+                src="/landing/checks.webp"
+                alt="Checks tab of the order-problem skill: Helps, 3 checks on version 2, two preferred with the skill, one no difference"
+                width="2032"
+                height="1340"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+            <picture>
+              <source
+                media="(max-width: 760px)"
+                srcSet="/landing/results-390.webp"
+                width="764"
+                height="719"
+              />
+              <img
+                src="/landing/results.webp"
+                alt="Results of the order-problem skill: on version 2, Helps with Claude, No difference with Codex and Helps with Claude; on version 1, Helps with Claude"
+                width="2032"
+                height="743"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+          </div>
+          <ul className="badge-row">
+            <li className="state helps">Helps</li>
+            <li className="state">No difference</li>
+            <li className="state">Worse</li>
+            <li className="state">Not checked</li>
+          </ul>
+          <div className="proof-lines">
+            <p>One check covers one task, so the page shows how many you did.</p>
+            <p>
+              Change the skill and it goes back to «&nbsp;Not checked&nbsp;». Older results stay
+              visible.
+            </p>
+            <p>
+              Your AI does both versions, on your own plan. Bagaj keeps your choice, never the two
+              results.
+            </p>
+          </div>
+        </section>
         <section id="install" className="lp-section install-section">
-          <div className="lp-kicker">02 — INSTALL</div>
+          <div className="lp-kicker">03 — INSTALL</div>
           <h2>
             Install in your <em>AI</em>
           </h2>
@@ -275,17 +357,21 @@ export function Landing({
         </section>
         <section id="yours" className="lp-section yours-section">
           <div>
-            <div className="lp-kicker">03 — YOURS</div>
+            <div className="lp-kicker">04 — YOURS</div>
             <h2>
               Your skills stay <em>readable</em>
             </h2>
             <p>
-              Your voice is a plain <code>SKILL.md</code> file in the open Agent Skills format. Read
-              it, edit it, delete it, from your AI or from bagaj.io.
+              Each skill is a plain <code>SKILL.md</code> file in the open Agent Skills format. Read
+              it, edit it or delete it on bagaj.io.
             </p>
             <p>
               Choose whether your AI saves changes right away or asks first. Choose whether it may
               quote short passages from your texts.
+            </p>
+            <p>
+              Already have skills? Bring them in from a ZIP, a folder or a public GitHub repository.
+              Take them all out as a ZIP whenever you want.
             </p>
           </div>
           <div className="settings-visual">
@@ -305,7 +391,7 @@ export function Landing({
           </div>
         </section>
         <section id="pricing" className="lp-section pricing-section">
-          <div className="lp-kicker">04 — PRICING</div>
+          <div className="lp-kicker">05 — PRICING</div>
           <h2>{pricingTitle}</h2>
           <div className="price-grid">
             {plans.map((original) => {
@@ -350,9 +436,9 @@ export function Landing({
         </section>
         <section id="account" className="account-band">
           <div>
-            <div className="lp-kicker">BAGAJ / YOUR VOICE</div>
+            <div className="lp-kicker">BAGAJ / YOUR SKILLS</div>
             <h2>
-              Your words, wherever you <em>work.</em>
+              Keep the skills that <em>help.</em>
             </h2>
             <a href="#install">Install in your AI ↗</a>
           </div>

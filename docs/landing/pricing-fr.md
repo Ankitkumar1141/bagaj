@@ -5,11 +5,11 @@ Version française de la section « Pricing » de la landing (`web/src/Landing.t
 | Élément | Texte |
 |---|---|
 | Menu | Tarifs |
-| Surtitre | 04 — TARIFS |
+| Surtitre | 05 — TARIFS |
 | Titre | Gratuit pour vous. Parlons-en pour votre entreprise. |
 | Carte 1, nom | Personnel |
 | Carte 1, prix | Gratuit |
-| Carte 1, ligne | Vos compétences, votre écriture, dans toutes les IA que vous utilisez. |
+| Carte 1, ligne | Vos compétences, dans toutes les IA que vous connectez. |
 | Carte 1, limites | 25 compétences · 150 000 caractères |
 | Carte 1, bouton | Créer votre compte |
 | Carte 1, bouton connecté | Ouvrir mes compétences |

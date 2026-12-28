@@ -1,7 +1,16 @@
-import { useRef, useState, type ReactNode } from "react";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { motion, useInView } from "motion/react";
 import { diffLines } from "diff";
-import { installTools } from "./install";
+import {
+  checked,
+  checkPrompt,
+  checkQuestion,
+  checkTask,
+  checkVerdict,
+  choice,
+  resultA,
+  resultB,
+} from "./check";
 import {
   buildPrompt,
   sourceTexts,
@@ -18,18 +27,19 @@ function Scene({
   title,
   description,
   number,
+  amount = 0.1,
 }: {
   children: ReactNode;
   title: string;
   description: ReactNode;
   number: string;
+  amount?: number;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const visible = useInView(ref, { once: true, amount: 0.1 });
-  const reduced = useReducedMotion();
+  const visual = useRef<HTMLDivElement>(null);
+  const visible = useInView(visual, { once: true, amount });
   const [replay, setReplay] = useState(0);
   return (
-    <article className="how-scene" ref={ref}>
+    <article className="how-scene">
       <div className="scene-copy">
         <div className="scene-index">{number} / 03</div>
         <h3>{title}</h3>
@@ -39,10 +49,11 @@ function Scene({
         </button>
       </div>
       <motion.div
+        ref={visual}
         key={replay}
         className={`scene-visual${visible ? " is-visible" : ""}`}
-        initial={reduced ? false : { opacity: 1, y: 20 }}
-        animate={{ opacity: 1, y: visible || reduced ? 0 : 20 }}
+        initial={{ y: 20 }}
+        animate={{ y: visible ? 0 : 20 }}
         transition={{ duration: 0.65 }}
       >
         {children}
@@ -81,9 +92,55 @@ function Skill({ version }: { version: 1 | 2 }) {
     </pre>
   );
 }
+// Seconds before a step of the check appears.
+const at = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
+function code(text: string) {
+  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+}
+function Check() {
+  return (
+    <div className="visual-shell check-visual">
+      <div className="chat-bubble">{checkPrompt}</div>
+      <div className="chat-bubble">{checkTask}</div>
+      <div className="check-results">
+        {[
+          { name: "A", text: resultA },
+          { name: "B", text: resultB },
+        ].map(({ name, text }, i) => (
+          <div className="skill-panel reveal" style={at(0.6 + i * 0.8)} key={name}>
+            <div className="panel-heading">
+              <span>Result {name}</span>
+              {name === choice && (
+                <span className="used reveal" style={at(5.4)}>
+                  {choice} used the skill
+                </span>
+              )}
+            </div>
+            <p>{text}</p>
+          </div>
+        ))}
+      </div>
+      <div className="chat-bubble ai reveal" style={at(2.6)}>
+        {checkQuestion}
+      </div>
+      <div className="chat-bubble answer reveal" style={at(3.6)}>
+        {choice}
+      </div>
+      <div className="chat-bubble ai reveal" style={at(4.6)}>
+        {checkVerdict
+          .split("**")
+          .map((part, i) => (i % 2 ? <strong key={i}>{code(part)}</strong> : code(part)))}
+        <div className="badge-row">
+          <span className="state helps">
+            {checked.skill} · v{checked.version} · {checked.status} · {checked.checks}&nbsp;check
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 export function How() {
   const [version, setVersion] = useState<1 | 2>(2);
-  const command = installTools().find((tool) => tool.id === "codex")!.copy;
   return (
     <section id="how" className="lp-section how-section">
       <div className="lp-kicker">01 — HOW IT WORKS</div>
@@ -92,43 +149,8 @@ export function How() {
       </h2>
       <Scene
         number="01"
-        title="Connect your AI"
-        description="One link, once. Your AI asks Bagaj for your voice every time it writes for you."
-      >
-        <div className="visual-shell connect-visual">
-          <div className="visual-label">
-            <span className="live-dot" /> codex
-          </div>
-          <div className="terminal-command">
-            <span>$</span> {command}
-          </div>
-          <div className="connect-grid">
-            <img
-              src="/landing/consent.webp"
-              alt="Bagaj consent screen"
-              width="1040"
-              height="1138"
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="tool-list">
-              <div className="visual-label">bagaj / tools</div>
-              {["get_settings", "list_skills", "get_skill", "save_skill"].map((name) => (
-                <div key={name}>↗ {name}</div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </Scene>
-      <Scene
-        number="02"
-        title="Share three texts"
-        description={
-          <>
-            Send three things you wrote yourself. Your AI turns them into a <code>my-voice</code>{" "}
-            skill and saves it in Bagaj.
-          </>
-        }
+        title="Show your AI how you do it"
+        description="Explain a task once, or send a few examples. Your AI writes the skill and saves it in Bagaj."
       >
         <div className="visual-shell">
           <div className="chat-bubble">{buildPrompt}</div>
@@ -161,9 +183,17 @@ export function How() {
         </div>
       </Scene>
       <Scene
+        number="02"
+        title="Check that it helps"
+        description="Your AI does a real task without the skill, then with it. You choose between A and B before you know which is which."
+        amount={0.2}
+      >
+        <Check />
+      </Scene>
+      <Scene
         number="03"
-        title="Correct it once, it stays corrected"
-        description="When you fix a draft, your AI updates the skill and shows you the diff. Every version is kept, so you can go back."
+        title="Correct it once, it stays in the skill"
+        description="When you correct a result, your AI updates the skill and shows you the diff. Every version is kept, so you can go back."
       >
         <div className="visual-shell">
           <div className="chat-bubble correction">
