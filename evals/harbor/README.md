@@ -199,14 +199,14 @@ Native loading was checked by hand in an interactive Claude Code 2.1.358 (Sonnet
 
 | harness (model) | skill-check-useful | skill-check-useless | skill-check-loaded | cost/run |
 |---|---|---|---|---|
-| Claude Code (Sonnet 5.6), first result kept in the AI's reasoning | 0 | 1 | 1 | $0.11 |
-| Codex (gpt-6.1-terra), first result kept in the AI's reasoning | 1 | 1 | 1 | $0.04 |
-| Claude Code, first result sent to Bagaj before the skill is given | 1/1 | 1/1 | 1/1 | $0.07 |
-| Codex, first result sent to Bagaj before the skill is given | 1/1 | 1/1 | 1/1 | $0.04 |
+| Claude Code (Sonnet 5.6), first result kept in the AI's reasoning | 0/1 | 0/1 | 1/1 | $0.11 |
+| Codex (gpt-6.1-terra), first result kept in the AI's reasoning | 0/1 | 0/1 | 1/1 | $0.04 |
+| Claude Code, first result sent to Bagaj before the skill is given | 2/2 | 2/2 | 2/2 | $0.07 |
+| Codex, first result sent to Bagaj before the skill is given | 2/2 | 2/2 | 2/2 | $0.04 |
 
 The sentence that asks for a new conversation was then reworded, because Claude Code copied « Then their task. » literally; skill-check-loaded passed again once on each harness.
 
-- The first design was wrong, and its scores hid it. Claude's safeguards stopped one run, because it asked for reasoning to be repeated in the chat. Codex passed without doing the work: it asked for the skill at once and wrote both results after reading it. The grader now compares the result shown with the one sent before the skill was given.
+- The first design was wrong, and the first grader hid most of it: it passed five of the six runs. The table shows the scores with the corrected grader, which cannot pass a useful or useless check of that design: no first result was sent, so nothing shows that it was written before the skill was read. Claude's safeguards stopped one run, because it asked for reasoning to be repeated in the chat. Codex passed without doing the work: it asked for the skill at once and wrote both results after reading it. The grader now compares the result shown with the one sent before the skill was given.
 - Regression on the shipped text, one run each on both harnesses: write-post, support-procedure, skill-cleanup, skill-state and agent-by-name, 10/10. create-voice, feedback-new-version, channel-feedback and excerpts-off were not run.
 - In an interactive Claude Code 2.1.358, where skills load natively, three requests led to a blind check without loading the skill first (the sentence of the Checks tab, « check my skill » with a ticket, « does my skill really make a difference? »). A fourth named no skill, and Claude listed the skills and asked for a task. The screen shows « Called bagaj 2 times », not the text sent. One user answer went against the skill and was reported as « Worse ».
 - The useless skill gives « no difference » because the user says so. A user who picks at random would prefer it one time in two, which is why the page always shows the number of checks.
