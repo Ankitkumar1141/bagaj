@@ -172,14 +172,22 @@ With the current text and instructions present, all eight existing tasks also pa
 
 ## Pass 7: MCP revision 2026-07-28 and native skills (28 December 2026)
 
-The server moved to `@modelcontextprotocol/server` 2.5.0 and serves skills through the MCP Skills extension. The served texts did not change, so only the three tasks that read a skill and its state were run again.
+The server moved to `@modelcontextprotocol/server` 2.5.0 and serves skills through the MCP Skills extension. The `instructions` gained one sentence: when the app already lists the skills, load the matching one directly instead of calling `list_skills`.
 
-| harness (model) | support-procedure | skill-state | agent-by-name | cost/run |
-|---|---|---|---|---|
-| Claude Code (Sonnet 5.6) | 1 | 1 | 1 | $0.09 |
-| Codex (gpt-6.1-terra) | 1 | 1 | 1 | $0.03 |
+| harness (model) | write-post | support-procedure | skill-cleanup | skill-state | agent-by-name | cost/run |
+|---|---|---|---|---|---|---|
+| Claude Code (Sonnet 5.6), before that sentence | - | 1 | - | 1 | 1 | $0.09 |
+| Codex (gpt-6.1-terra), before that sentence | - | 1 | - | 1 | 1 | $0.03 |
+| Claude Code, shipped | 1 | 1 | 1 | 1 | 1 | $0.10 |
+| Codex, shipped | 1 | 1 | 1 | 1 | 1 | $0.03 |
 
-One trial per cell, all through the tools (`claude -p` loads no native skill). In an interactive Claude Code 2.1.358 on the same image, « Noma, what is the call sign of the next expedition? » loaded `bagaj:noma` without `list_skills`, then read the state with `get_skill`; a lasting correction was then saved as version 2 without the note Bagaj adds to the served text.
+One trial per cell, all through the tools: `claude -p` loads no native skill. The other tasks were not run in this pass.
+
+Native loading was checked by hand in an interactive Claude Code 2.1.358 (Sonnet 5.6), with plain requests that name neither Bagaj nor a skill:
+
+- Without the sentence, Claude used the native skill in 2 sessions out of 6 and the tools in the other 4.
+- With it, Claude chose the native skill in 5 sessions out of 5 (an agent's name, a support ticket, a message in the user's name). One of them was still loading when the check ended.
+- A lasting correction after a native load was saved as version 2, without the note Bagaj adds to the served text.
 
 ## Does the MCP need to ship a skill along?
 

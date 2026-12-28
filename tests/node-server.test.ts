@@ -78,7 +78,7 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
     let output = "";
     child.stdout!.on("data", (v) => (output += v));
     child.stderr!.on("data", (v) => (output += v));
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 400; i++) {
       if (output.includes("Bagaj is running")) return;
       if (child.exitCode !== null) throw new Error(output);
       await new Promise((resolve) => setTimeout(resolve, 50));

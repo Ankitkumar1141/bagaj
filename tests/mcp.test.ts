@@ -63,12 +63,13 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   });
   assert.match(init.result.instructions, /Before writing/);
   // Any kind of skill, not only the voice. Codex shows only the first ~240 characters of the server
-  // instructions (tools stay hidden until it searches for them), Claude Code the first 2 KB.
+  // instructions (tools stay hidden until it searches for them), Claude Code the first 4 KB (2.1.358).
   assert.match(
     init.result.instructions.slice(0, 230),
     /Call `list_skills` at the start of every task.*follow the matching skill\./,
   );
-  const shown = init.result.instructions.slice(0, 2048);
+  const shown = init.result.instructions.slice(0, 4096);
+  assert.match(shown, /load the matching one directly instead of calling `list_skills`/);
   assert.match(
     shown,
     /Creating a skill\.[^]*one skill per task[^]*leave out the details of the case/,
