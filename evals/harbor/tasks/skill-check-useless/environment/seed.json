@@ -1,0 +1,9 @@
+{
+  "clientName": "eval",
+  "skills": [
+    {
+      "name": "clear-answers",
+      "content": "---\nname: clear-answers\ndescription: How to give a clear answer. Use it for any request.\n---\n# Clear answers\n\n- Read the request carefully.\n- Give an accurate and helpful answer.\n- Use plain words.\n- Check the answer before sending it.\n"
+    }
+  ]
+}

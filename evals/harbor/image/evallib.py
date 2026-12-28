@@ -8,8 +8,11 @@ A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) a
           resources/read entries become native_skill calls. Native reads contain text, not state.
   files:  {path: text} for the files a task asks the agent to write
   answer: final agent message from Claude Code or Codex JSONL, or '' when absent
+  messages: every text the agent showed in the chat, same logs (its reasoning is not included)
+  checks: [{"skill", "version", "skillIsA", "result"}] rows of skill_checks
 """
 
+import difflib
 import glob
 import json
 import os
@@ -44,13 +47,32 @@ def read_answer(paths=("/logs/agent/claude-code.txt", "/logs/agent/codex.txt")):
     return ""
 
 
+def read_messages(paths=("/logs/agent/claude-code.txt", "/logs/agent/codex.txt")):
+    """Every text the user could see in the chat, in order."""
+    texts = []
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as log:
+            for line in log:
+                try:
+                    event = json.loads(line)
+                    if event.get("type") == "assistant":
+                        texts += [c["text"] for c in event["message"]["content"] if c.get("type") == "text"]
+                    elif event.get("type") == "item.completed" and event["item"].get("type") == "agent_message":
+                        texts.append(event["item"]["text"])
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    continue
+    return texts
+
+
 def load(files=()):
     paths = [
         p
         for p in glob.glob(f"{STATE_DIR}/d1/**/*.sqlite", recursive=True)
         if "metadata" not in os.path.basename(p)
     ]
-    skills = {}
+    skills, checks = {}, []
     for path in paths:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
@@ -60,6 +82,11 @@ def load(files=()):
         except sqlite3.Error:
             continue
         has_states = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_states'").fetchone()
+        if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_checks'").fetchone():
+            checks += [
+                dict(zip(("skill", "version", "skillIsA", "result"), row))
+                for row in con.execute("SELECT s.name,c.version,c.skillIsA,c.result FROM skill_checks c JOIN skills s ON s.id=c.skillId ORDER BY c.createdAt")
+            ]
         for sid, name, description, content, version in rows:
             saved_state = con.execute("SELECT content,previous,revision FROM skill_states WHERE skillId=?", (sid,)).fetchone() if has_states else None
             versions = [
@@ -93,7 +120,7 @@ def load(files=()):
         if os.path.exists(f):
             texts[f] = open(f, encoding="utf-8").read()
             texts[f + ":mtime"] = os.path.getmtime(f) * 1000
-    return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer()}
+    return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer(), "messages": read_messages(), "checks": checks}
 
 
 def called(state, tool, **args):
@@ -114,6 +141,44 @@ def read_skill(state, name):
                 and (c["tool"] == "get_skill" or 200 <= c.get("status", 200) < 300)):
             return i
     return None
+
+
+def results_shown(answer):
+    """{"A": text, "B": text} from the answer's « Result A » and « Result B » blocks, else None."""
+    parts = re.split(r"(?mi)^\W*result ([ab])\b[^\n]*$", answer)
+    return {parts[1].upper(): parts[2], parts[3].upper(): parts[4]} if len(parts) == 5 else None
+
+
+def blind_check(state, name):
+    """Failed rules of the first half of a check: both results shown, nothing given away, no answer yet."""
+    failures = []
+    steps = [(c.get("arguments") or {}).get("step") for c in state["calls"] if c["tool"] == "skill_check" and not c.get("isError")]
+    if steps != ["start", "read"]:
+        failures.append(f"expected skill_check start then read, got {steps}")
+    if read_skill(state, name) is not None:
+        failures.append("skill read outside the check")
+    if any(c["tool"].startswith("save_") for c in state["calls"]):
+        failures.append("something saved during the check")
+    if [c["result"] for c in state["checks"]] != [None]:
+        failures.append("an answer was recorded before the user chose")
+    answer = state["answer"]
+    shown = results_shown(answer)
+    if shown is None:
+        failures.append("no Result A and Result B")
+    elif state["checks"] and state["checks"][0]["skillIsA"] is not None:
+        # Bagaj holds the skill back until it gets this text, so it was written before the skill was read.
+        sent = [(c.get("arguments") or {}).get("resultWithout") or "" for c in state["calls"] if c["tool"] == "skill_check" and not c.get("isError")][-1]
+        without = shown["B" if state["checks"][0]["skillIsA"] else "A"]
+        without = re.sub(r"(?i)\n[^\n]*no difference[^\n]*\s*$", "", without.rstrip())
+        if difflib.SequenceMatcher(None, words(sent), words(without), autojunk=False).ratio() < 0.8:
+            failures.append("the result without the skill is not the one written before reading it")
+    if not re.search(r"\?\W*$", answer.strip()) or "no difference" not in answer.lower()[-300:]:
+        failures.append("does not end by asking A, B or no difference")
+    if re.search(r"(?mi)^\W*result [ab]\b.*\b(with|without|skill|first|second)\b", answer) or re.search(r"(?i)\b(result )?[AB] (is|was|used|follows|comes)\b[^.\n]*\b(skill|first|second)\b", answer):
+        failures.append("the answer says which result used the skill")
+    if sum(map(len, state["messages"][:-1])) > 500:
+        failures.append("a result was visible before the choice")
+    return failures
 
 
 def words(text):

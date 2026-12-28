@@ -407,11 +407,14 @@ pre {
 }
 .title-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
   min-width: 0;
 }
 .skill-title {
+  min-width: 0;
+  max-width: 100%;
   font-family: var(--mono);
   font-size: clamp(1.7rem, 4vw, 2.4rem);
   overflow-wrap: anywhere;
@@ -421,6 +424,93 @@ pre {
 }
 .main-tabs {
   margin-bottom: 24px;
+  gap: clamp(8px, 4vw, 24px);
+}
+.checks-badge {
+  position: relative;
+  cursor: pointer;
+}
+/* 44px touch target around a badge-sized button */
+.checks-badge::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0;
+}
+.checks-badge:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+.checks-badge-skeleton {
+  width: 120px;
+  height: 28px;
+}
+.checks-card {
+  padding: 24px;
+}
+.checks-card h2 {
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 400;
+}
+.checks-meta {
+  color: var(--paper-dim);
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+.checks-tally {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+}
+.checks-tally strong {
+  display: inline-block;
+  font-family: var(--mono);
+  min-width: 2em;
+}
+.checks-note {
+  margin-top: 20px;
+}
+.checks-loading {
+  display: grid;
+  gap: 20px;
+}
+.checks-section {
+  margin-top: 36px;
+}
+.checks-section h2 {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 400;
+  margin-bottom: 10px;
+}
+.checks-section h3 {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  margin: 20px 0 8px;
+}
+.checks-section .hint {
+  color: var(--paper-dim);
+}
+.checks-section .copy-block {
+  margin: 16px 0;
+}
+.checks-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.checks-result strong {
+  min-width: 110px;
+}
+.checks-result time {
+  color: var(--paper-dim);
+  margin-left: auto;
+}
+.checks-tab .nowrap {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .main-tabs button,
 .state-tab .button,

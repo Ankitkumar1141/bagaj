@@ -3,6 +3,7 @@ import { track } from "./analytics";
 import { addGrant, isAdmin, listGrants, removeGrant } from "./admin";
 import { billingAction, billingUsage } from "./billing";
 import { deleteImage, getImage, getImageDate, saveImage } from "./images";
+import { getChecks } from "./checks";
 import { consent, validateRequest } from "./oauth";
 import { previewImport, importSkills, exportSkills } from "./import";
 import {
@@ -153,6 +154,9 @@ export async function handleApi(
         return Response.json({ ok: true });
       }
     }
+    const checksMatch = path.match(/^\/api\/skills\/([^/]+)\/checks$/);
+    if (checksMatch && method === "GET")
+      return Response.json(await getChecks(env.DB, user.id, decodeURIComponent(checksMatch[1])));
     const stateMatch = path.match(/^\/api\/skills\/([^/]+)\/state$/);
     if (stateMatch) {
       const name = decodeURIComponent(stateMatch[1]);

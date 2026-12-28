@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { countMcpCall, track } from "./analytics";
+import { startCheck, readCheck, recordVerdict } from "./checks";
 import type { Env } from "./index";
 import { instructions } from "./instructions";
 import { nativeSkills } from "./native-skills";
@@ -72,6 +73,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
         "When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual. " +
         "Call it first, at the start of any task a saved skill could cover: whenever you prepare, review, plan, analyse, summarise or process something for the user, whenever you write, rewrite or edit any text in the user's name (post, email, message, reply), whenever the user corrects your work or says how they want something done from now on, and whenever they ask where something stands or tell you what they decided. The user will not mention that a skill exists. Then read every skill whose description matches the task with get_skill (for a text in the user's name: `my-voice` and any matching channel skill). Lists the skills saved in the user's Bagaj (name, description, current version) and their settings." +
         " When the result says `cleanup.due: true`, do the user's task first, then call skill_cleanup with step `offer` and end your answer with one sentence asking whether they want to clean up their skills." +
+        " When the user wants to know whether a skill helps, or asks for a task with and without it, do not read that skill: call skill_check with step `start` first." +
         untrusted,
       inputSchema: z.object({}).strict(),
       annotations: readAnnotations,
@@ -124,11 +126,129 @@ export function makeServer(env: Env, userId: string, tool = "other") {
     },
   );
   server.registerTool(
+    "skill_check",
+    {
+      title: "Check a skill",
+      description:
+        "Checks with the user whether one of their skills helps: you do a real task without it, then with it, and they choose without knowing which is which. Call it with step `start` as soon as the user asks whether a skill helps, wants to check, test or prove a skill, or asks for a task with and without it, and before you read that skill with get_skill or load it in any other way (list_skills is fine to find its name). It needs the skill's name and one real task: ask the user for what is missing first. Then follow the `next` instruction of each step. Step `read` returns the skill in exchange for the full result you wrote without it. Step `verdict` records the user's own choice: never choose for them, and never tell them which result used the skill before it is recorded. Both results are drafts: send, publish and save nothing with them. Bagaj keeps the choice, never the two results." +
+        untrusted,
+      inputSchema: z
+        .object({
+          step: z
+            .enum(["start", "read", "verdict"])
+            .describe(
+              "`start`: before doing the task. `read`: once the result without the skill is written in full. `verdict`: once the user has chosen.",
+            ),
+          name: skillName(),
+          alreadyRead: z
+            .boolean()
+            .optional()
+            .describe(
+              "Step start, required: true when the skill's text is already in this conversation, because you read it with get_skill, your app loaded it, or you wrote it here; false otherwise",
+            ),
+          check: z
+            .string()
+            .optional()
+            .describe("Steps read and verdict, required: the `check` returned by step start"),
+          resultWithout: z
+            .string()
+            .optional()
+            .describe(
+              "Step read, required: the full text of the result you wrote without the skill. Bagaj checks that it exists and does not keep it",
+            ),
+          choice: z
+            .enum(["A", "B", "no_difference"])
+            .optional()
+            .describe("Step verdict, required: what the user answered. Never answer for them"),
+        })
+        .strict(),
+      annotations: { ...readAnnotations, readOnlyHint: false, idempotentHint: false },
+    },
+    async ({ step, name, alreadyRead, check, resultWithout, choice }) => {
+      try {
+        if (step === "start") {
+          if (alreadyRead === undefined)
+            throw new Error(
+              "Step `start` needs `alreadyRead`: say whether the skill is already in this conversation.",
+            );
+          if (alreadyRead) {
+            await getSkill(env.DB, userId, name);
+            return result({
+              started: false,
+              next: `Nothing was recorded. This conversation already holds the skill, so a result without it would be biased. Do not do the task twice here. Tell the user why, and ask them to open a new conversation and send “Check my Bagaj skill \`${name}\` with me”, followed by the task.`,
+            });
+          }
+          const id = await startCheck(env.DB, userId, name, tool);
+          return result({
+            started: true,
+            check: id,
+            next: `Do the user's task now, as well as you can, as if this skill did not exist: do not read it, use no other saved skill, and do not guess what it says. Do not show it in the chat yet: the user will see both results together, without labels, so that they choose fairly. Send the full text as \`resultWithout\` when you call skill_check with step \`read\`, name \`${name}\` and check \`${id}\`. Bagaj then returns the skill. It does not keep your text.`,
+          });
+        }
+        if (!check)
+          throw new Error(
+            `Step \`${step}\` needs \`check\`: use the check returned by step start.`,
+          );
+        if (step === "read") {
+          // The only proof that the first result was written before the skill was read. Never stored or logged.
+          if (!resultWithout?.trim())
+            throw new Error(
+              "Step `read` needs `resultWithout`: do the task without the skill first, then send the full result. The skill is returned only after that.",
+            );
+          const { skill: loaded, skillIs } = await readCheck(env.DB, userId, name, check);
+          const { description, content, version } = loaded;
+          const current = await getState(env.DB, userId, name);
+          const state =
+            current.enabled && current.content ? { content: current.content } : undefined;
+          const a = skillIs === "A" ? "with" : "without",
+            b = skillIs === "B" ? "with" : "without";
+          const next = `Do the same task again, this time following this skill and no other saved skill.${state ? " Rely on `state` for where things stand; do not call save_state during a check." : ""} Then show both results in full, under the titles \`Result A\` and \`Result B\`: result A is the one ${a.toUpperCase()} the skill, result B the one ${b.toUpperCase()} it. Show the result without the skill exactly as you sent it in \`resultWithout\`. The user must not guess which is which: do not name the skill, do not comment on, compare or rank the results, and do not say in which order you wrote them. End by asking which one they prefer: A, B or no difference. Then stop and wait for their answer. If they ask which one used the skill, say that you will tell them right after they choose. When they have chosen, call skill_check with step \`verdict\`, name \`${name}\`, check \`${check}\` and their \`choice\`.`;
+          return result({
+            check,
+            skill: { name, description, content, version },
+            ...(state ? { state } : {}),
+            order: { A: `${a} the skill`, B: `${b} the skill` },
+            next,
+          });
+        }
+        if (!choice) throw new Error("Step `verdict` needs `choice`: use the user's answer.");
+        const saved = await recordVerdict(env.DB, userId, name, check, choice);
+        const url = `${env.APP_ORIGIN}/skills/${encodeURIComponent(name)}?tab=checks`;
+        const labels = {
+          helps: "Helps",
+          no_difference: "No difference",
+          worse: "Worse",
+          not_checked: "Not checked",
+        };
+        const s = saved.standing;
+        const message = `Result ${saved.skillIs} used the skill. Recorded for ${name} v${saved.version}: ${labels[saved.result]}. v${saved.version} now stands at "${labels[s.status]}" on ${s.checks} ${s.checks === 1 ? "check" : "checks"}: ${s.helps} with the skill preferred, ${s.noDifference} no difference, ${s.worse} without it preferred. Tell the user in two or three sentences which result used the skill, what was recorded and how many checks this version has, with this link: ${url}${s.checks === 1 ? " One check is a hint, not a certainty: say so." : ""}${s.status !== "helps" ? " Do not say that the skill helps." : ""} Another check needs another real task and a new conversation.`;
+        return result({
+          recorded: saved.result,
+          usedSkill: saved.skillIs,
+          standing: s,
+          url,
+          message,
+        });
+      } catch (e) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: e instanceof Error ? e.message : "Could not check the skill.",
+            },
+          ],
+        };
+      }
+    },
+  );
+  server.registerTool(
     "get_skill",
     {
       title: "Read a skill",
       description:
         "Returns the full SKILL.md text of one of the user's skills, by name. Pass `version` to read an earlier version. Read the skill that covers a task before starting the task, and follow its steps, rules and output format. When the skill keeps a state, also returns `state`: where things stand, with its revision. Read `my-voice` (and any matching `my-voice-<channel>`) before writing or rewriting any text in the user's name and follow it; read a skill before updating it." +
+        " Do not call it for a skill the user wants to check with and without: call skill_check first." +
         untrusted,
       inputSchema: z
         .object({

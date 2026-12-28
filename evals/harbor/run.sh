@@ -2,6 +2,7 @@
 # Runs Bagaj tasks in one harness.
 #   [N=parallel] [K=attempts] [SKILL=dir] ./run.sh <agent> <job-name> [task ...]
 #   agent: claude-code | codex | copilot-cli | gemini-cli
+#   Without a task: every task except skill-check-*, which keep one conversation and need their own job.
 # Builds nothing: run ./build-image.sh first (it bakes the current worker/ into bagaj-eval:latest).
 # Credentials come from this host's logins and are only passed as environment to the trial:
 #   claude-code  ~/.claude/.credentials.json (subscription OAuth token)
@@ -46,6 +47,13 @@ case "$agent" in
 esac
 # SKILL=<dir>: also install that skill in the harness (the « skill shipped with the plugin » carrier).
 [ -n "${SKILL:-}" ] && extra+=(--skill "$SKILL")
+# The user answers in the same conversation: every step resumes the previous session, for the whole job.
+talks=0
+for t in "${tasks[@]}"; do [[ $t == skill-check-* ]] && talks=$((talks + 1)); done
+if [ "$talks" -gt 0 ]; then
+  [ "$talks" -eq ${#tasks[@]} ] || { echo "Run the skill-check-* tasks in a job of their own." >&2; exit 1; }
+  extra+=(--resume-trajectory)
+fi
 paths=(-p "$here/tasks")
 for t in "${tasks[@]}"; do paths+=(-i "$t"); done
 cd "$here"

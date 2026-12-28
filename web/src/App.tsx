@@ -37,6 +37,7 @@ import {
   type Settings,
   type Skill,
   type SkillState,
+  type SkillChecks,
   type SkillSummary,
   type User,
   type Usage,
@@ -46,6 +47,7 @@ import {
 import { Badge, Button, Card, Input, Textarea } from "@/components/ui/primitives";
 import { DiffView } from "@/components/DiffView";
 import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
+import { ChecksBadge, SkillChecksTab } from "@/components/SkillChecks";
 import { ErrorLine } from "@/components/ErrorLine";
 import { ImportPage } from "@/ImportPage";
 import { CopyBlock, InstallPicker, Landing } from "@/Landing";
@@ -424,7 +426,7 @@ function Skills() {
       // Some browsers read the file after click() returns.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setExported(
-        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the current text of each skill, not its state, history or image.`,
+        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the current text of each skill, not its state, history, checks or image.`,
       );
     } catch (e) {
       setError(e instanceof TypeError ? "Bagaj could not be reached. Try again." : message(e));
@@ -848,8 +850,11 @@ function SkillDetail() {
   const [note, setNote] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const tab = requestedTab === "state" || requestedTab === "history" ? requestedTab : "write";
-  function setTab(next: "write" | "state" | "history") {
+  const tab =
+    requestedTab === "state" || requestedTab === "checks" || requestedTab === "history"
+      ? requestedTab
+      : "write";
+  function setTab(next: "write" | "state" | "checks" | "history") {
     const params = new URLSearchParams(searchParams);
     if (next === "write") params.delete("tab");
     else params.set("tab", next);
@@ -864,9 +869,29 @@ function SkillDetail() {
   const [selected, setSelected] = useState<Version | null>(null);
   const [full, setFull] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [checksData, setChecksData] = useState<SkillChecks | null>(null);
+  const [checksError, setChecksError] = useState("");
+  const [checksRetry, setChecksRetry] = useState(0);
+  useEffect(() => {
+    if (!skill || skill.name !== name) return;
+    let active = true;
+    setChecksError("");
+    api
+      .checks(name)
+      .then((data) => {
+        if (active) setChecksData(data);
+      })
+      .catch((e) => {
+        if (active) setChecksError(message(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [name, skill?.version, tab === "checks", checksRetry]);
   useEffect(() => {
     let active = true;
     setSkill(null);
+    setChecksData(null);
     setError("");
     api
       .skill(name)
@@ -920,6 +945,7 @@ function SkillDetail() {
     try {
       const r = await api.saveSkill(name, content, note);
       setSkill(r.skill);
+      if (r.changed) setChecksData(null);
       setContent(r.skill.content);
       setNote("");
       setResult({ diff: r.diff, text: r.changed ? `Saved as v${r.version}` : "No change" });
@@ -939,6 +965,7 @@ function SkillDetail() {
           <div className="title-line">
             <h1 className="mono skill-title">{skill.name}</h1>
             <Badge>v{skill.version}</Badge>
+            <ChecksBadge data={checksData} error={checksError} onClick={() => setTab("checks")} />
           </div>
           <p className="muted">{skill.description}</p>
         </SkillImageHeading>
@@ -967,7 +994,8 @@ function SkillDetail() {
             <AlertDialog.Content className="dialog">
               <AlertDialog.Title>Delete {skill.name}?</AlertDialog.Title>
               <AlertDialog.Description>
-                This permanently deletes the skill, all its versions, its state and its image.
+                This permanently deletes the skill, all its versions, its state, its checks and its
+                image.
               </AlertDialog.Description>
               <ErrorLine error={error} />
               <div className="dialog-actions">
@@ -996,7 +1024,7 @@ function SkillDetail() {
         </AlertDialog.Root>
       </div>
       <div className="tab-row main-tabs" role="tablist" aria-label="Skill sections">
-        {(["write", "state", "history"] as const).map((item, index, tabs) => (
+        {(["write", "state", "checks", "history"] as const).map((item, index, tabs) => (
           <button
             key={item}
             id={`skill-tab-${item}`}
@@ -1046,6 +1074,16 @@ function SkillDetail() {
           }}
         />
       </div>
+      {tab === "checks" && (
+        <div role="tabpanel" id="skill-panel-checks" aria-labelledby="skill-tab-checks">
+          <SkillChecksTab
+            name={name}
+            data={checksData}
+            error={checksError}
+            retry={() => setChecksRetry((n) => n + 1)}
+          />
+        </div>
+      )}
       {tab === "write" ? (
         <div role="tabpanel" id="skill-panel-write" aria-labelledby="skill-tab-write">
           <div className="editor-box">

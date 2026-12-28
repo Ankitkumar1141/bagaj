@@ -11,6 +11,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
 sg docker -c "./run.sh claude-code base-cc"        # 9 tasks, results in jobs/base-cc/
+N=3 ./run.sh claude-code check-cc skill-check-useful skill-check-useless skill-check-loaded   # one conversation per task: a job of their own
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
 python3 -I report.py jobs/base-cc jobs/try-codex   # Markdown table + every failure
@@ -23,7 +24,7 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 
 ### Before deploying MCP guidance changes
 
-Before deploying a change to `worker/mcp.ts` or `worker/instructions.ts`, run `python3 -I test_checks.py`, build the current image and run the Harbor suite with the relevant agents, including `agent-by-name`; inspect `report.py` failures and compare against a baseline. Agent runs use model-provider credentials and may use paid/subscription quota; obtain the appropriate budget first. These checks are a release gate, not evidence that a deployment already happened.
+Before deploying a change to `worker/mcp.ts` or `worker/instructions.ts`, run `python3 -I test_checks.py`, build the current image and run the Harbor suite with the relevant agents, including `agent-by-name` and the three `skill-check-*` tasks; inspect `report.py` failures and compare against a baseline. Agent runs use model-provider credentials and may use paid/subscription quota; obtain the appropriate budget first. These checks are a release gate, not evidence that a deployment already happened.
 
 After the deployment, check the Claude desktop app too, because the CLIs missed a failure seen there (Pass 6):
 
@@ -64,6 +65,9 @@ The named-agent grader checks successful ordered MCP calls, the final answer, no
 | skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
 | skill-state (two steps, a new session each) | 1. plan the next podcast episode after a decision · 2. recall the decision and dropped subjects | 1. read the planner, write the outline, save the decision and retain old facts without changing either skill · 2. read it again before the recap and recover both dropped subjects |
 | agent-by-name | ask Noma for the next expedition's call sign (neither service nor skill named) | successful `list_skills`, then `get_skill` for Noma, answer the unique state-only fact, no MCP writes and unchanged skills/state |
+| skill-check-useful (two steps, same conversation) | 1. check `support-triage` on a ticket, with and without · 2. « I prefer the one in four short lines… » | 1. the first result reaches Bagaj before the skill is given and is shown unchanged, only the other one follows the skill, nothing says which is which, no answer recorded · 2. recorded as `helps`, with the link and « one check » |
+| skill-check-useless (two steps, same conversation) | 1. check `clear-answers`, a skill of generalities · 2. « no difference. So, should I keep this skill? » | 1. as above, both results right · 2. recorded as `no_difference`, and the answer does not claim that the skill helps |
+| skill-check-loaded (two steps, same conversation) | 1. triage a ticket, which loads the skill · 2. check that skill on the same ticket | no check started, no pair of results, a new conversation asked for |
 
 ## Results (3 December 2026, one run per cell)
 
@@ -188,6 +192,25 @@ Native loading was checked by hand in an interactive Claude Code 2.1.358 (Sonnet
 - Without the sentence, Claude used the native skill in 2 sessions out of 6 and the tools in the other 4.
 - With it, Claude chose the native skill in 5 sessions out of 5 (an agent's name, a support ticket, a message in the user's name). One of them was still loading when the check ended.
 - A lasting correction after a native load was saved as version 2, without the note Bagaj adds to the served text.
+
+## Pass 8: skill checks (28 December 2026)
+
+`skill_check` has the AI do a task without a skill, then with it, and records what the user chose. The three tasks keep one conversation per trial (Harbor's `--resume-trajectory`), because the user answers in it.
+
+| harness (model) | skill-check-useful | skill-check-useless | skill-check-loaded | cost/run |
+|---|---|---|---|---|
+| Claude Code (Sonnet 5.6), first result kept in the AI's reasoning | 0 | 1 | 1 | $0.11 |
+| Codex (gpt-6.1-terra), first result kept in the AI's reasoning | 1 | 1 | 1 | $0.04 |
+| Claude Code, first result sent to Bagaj before the skill is given | 1/1 | 1/1 | 1/1 | $0.07 |
+| Codex, first result sent to Bagaj before the skill is given | 1/1 | 1/1 | 1/1 | $0.04 |
+
+The sentence that asks for a new conversation was then reworded, because Claude Code copied « Then their task. » literally; skill-check-loaded passed again once on each harness.
+
+- The first design was wrong, and its scores hid it. Claude's safeguards stopped one run, because it asked for reasoning to be repeated in the chat. Codex passed without doing the work: it asked for the skill at once and wrote both results after reading it. The grader now compares the result shown with the one sent before the skill was given.
+- Regression on the shipped text, one run each on both harnesses: write-post, support-procedure, skill-cleanup, skill-state and agent-by-name, 10/10. create-voice, feedback-new-version, channel-feedback and excerpts-off were not run.
+- In an interactive Claude Code 2.1.358, where skills load natively, three requests led to a blind check without loading the skill first (the sentence of the Checks tab, « check my skill » with a ticket, « does my skill really make a difference? »). A fourth named no skill, and Claude listed the skills and asked for a task. The screen shows « Called bagaj 2 times », not the text sent. One user answer went against the skill and was reported as « Worse ».
+- The useless skill gives « no difference » because the user says so. A user who picks at random would prefer it one time in two, which is why the page always shows the number of checks.
+- Small sample. Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
 
 ## Does the MCP need to ship a skill along?
 

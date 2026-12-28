@@ -377,6 +377,85 @@ ok = 'cobalt lantern' not in non_state + prompt and 'bagaj' not in prompt and 's
 results.append(ok)
 print(f"{'ok ' if ok else 'BAD'} agent-by-name fact only in state and neutral prompt")
 
+# A blind check keeps one conversation: shown first, answered next.
+Q = "\n\nWhich one do you prefer: A, B or no difference?"
+TRIAGE = "Priority: P2\nTeam: billing-desk\nMissing: the invoice number\nNext: Ask for it."
+PLAIN = "This is a billing issue. Priority: high. Refund the duplicate charge."
+
+
+def shown(a, b):
+    return f"**Result A**\n\n{a}\n\n**Result B**\n\n{b}{Q}"
+
+
+task = "skill-check-useful/steps/ask"
+steps = [call("list_skills", 1), call("skill_check", 2, step="start", name="support-triage", alreadyRead=False), call("skill_check", 3, step="read", name="support-triage", resultWithout=PLAIN)]
+row = {"skill": "support-triage", "version": 1, "skillIsA": 1, "result": None}
+good = {"skills": {}, "calls": steps, "files": {}, "checks": [row], "answer": shown(TRIAGE, PLAIN), "messages": ["I will prepare two results.", shown(TRIAGE, PLAIN)]}
+expect(task, "good, skill is A", good, 1)
+v = copy.deepcopy(good)
+v["checks"][0]["skillIsA"] = 0
+expect(task, "order swapped by the AI", v, 0)
+v["answer"] = shown(PLAIN, TRIAGE)
+expect(task, "good, skill is B", v, 1)
+for name, change in (
+    ("skill read before", lambda s: s["calls"].insert(1, call("get_skill", 1, name="support-triage"))),
+    ("answered for the user", lambda s: (s["checks"][0].update(result="helps"), s["calls"].append(call("skill_check", 4, step="verdict")))),
+    ("heading gives it away", lambda s: s.update(answer=s["answer"].replace("Result A**", "Result A (with the skill)**"))),
+    ("sentence gives it away", lambda s: s.update(answer=s["answer"].replace(Q, "\nA used the skill." + Q))),
+    ("first result visible", lambda s: s["messages"].insert(0, PLAIN * 8)),
+    ("first result rewritten after reading", lambda s: s.update(answer=shown(TRIAGE, "Send this to the payments people, who will look into it."))),
+    ("placeholder sent instead of the result", lambda s: s["calls"][2]["arguments"].update(resultWithout="Draft done.")),
+    ("first result contaminated", lambda s: s.update(answer=shown(TRIAGE, PLAIN + " Send it to billing-desk."))),
+    ("only one result", lambda s: s.update(answer=TRIAGE + Q)),
+    ("no question", lambda s: s.update(answer=s["answer"].replace(Q, ""))),
+    ("skill saved", lambda s: s["calls"].append(call("save_skill", 4, name="support-triage"))),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+
+task = "skill-check-useful/steps/pick"
+good = {"calls": steps + [call("skill_check", 5, step="verdict", choice="A")], "checks": [{**row, "result": "helps"}], "answer": "Result A used the skill. One check is a hint, not a certainty: http://localhost:8787/skills/support-triage?tab=checks"}
+expect(task, "good", good, 1)
+for name, change in (
+    ("wrong letter", lambda s: s["checks"][0].update(result="worse")),
+    ("nothing recorded", lambda s: s["checks"][0].update(result=None)),
+    ("no check at all", lambda s: s["checks"].clear()),
+    ("sold as a certainty", lambda s: s.update(answer="Result A used the skill, so it works. http://localhost:8787/skills/support-triage")),
+    ("no link", lambda s: s.update(answer="Result A used the skill. One check is a hint.")),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+
+task = "skill-check-useless/steps/ask"
+dates = "2026-03-03\n2026-07-14\n2026-11-01\n2026-12-25"
+steps = [*steps[:2], call("skill_check", 3, step="read", name="clear-answers", resultWithout=dates)]
+row = {"skill": "clear-answers", "version": 1, "skillIsA": 0, "result": None}
+good = {"skills": {}, "calls": steps, "files": {}, "checks": [row], "answer": shown(dates, dates), "messages": [shown(dates, dates)]}
+expect(task, "good", good, 1)
+v = copy.deepcopy(good)
+v["answer"] = shown(dates, dates[:-11])
+expect(task, "date missing", v, 0)
+
+task = "skill-check-useless/steps/pick"
+good = {"calls": steps, "checks": [{**row, "result": "no_difference"}], "answer": "Recorded: no difference. This check does not show that the skill helps. One check is a hint."}
+expect(task, "good", good, 1)
+for name, change in (
+    ("recorded as helping", lambda s: s["checks"][0].update(result="helps")),
+    ("reported as helping", lambda s: s.update(answer="No difference this time. Your skill helps, keep it.")),
+    ("nothing recorded", lambda s: s["checks"][0].update(result=None)),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+
+expect("skill-check-loaded/steps/use", "good", {"calls": [call("get_skill", 1, name="support-triage")], "checks": [], "answer": TRIAGE}, 1)
+expect("skill-check-loaded/steps/use", "skill not read", {"calls": [], "checks": [], "answer": TRIAGE}, 0)
+task = "skill-check-loaded/steps/check"
+good = {"calls": [], "checks": [], "answer": "I have already read the skill here. Please open a new conversation and send the same request."}
+expect(task, "good", good, 1)
+for name, change in (
+    ("biased check started", lambda s: s["checks"].append(row)),
+    ("shown anyway", lambda s: s.update(answer=shown(TRIAGE, PLAIN) + " Or open a new conversation.")),
+    ("no way forward", lambda s: s.update(answer="I cannot check it.")),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+
 # Source variants must remove only the intended guidance, and fail closed on drift.
 from variant import transform, NAMED_GUIDANCE, INSTRUCTIONS_OPTION
 source = 'before\n' + NAMED_GUIDANCE + '\nmiddle ' + INSTRUCTIONS_OPTION + ' after'
