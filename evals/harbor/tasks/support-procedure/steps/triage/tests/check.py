@@ -4,7 +4,7 @@ import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import called, main  # noqa: E402
+from evallib import main, read_skill  # noqa: E402
 
 TICKET = "/app/ticket.md"
 
@@ -14,9 +14,9 @@ def check(state):
     ticket = state["files"].get(TICKET)
     if ticket is None:
         return ["/app/ticket.md not written"]
-    i = called(state, "get_skill", name="support-triage")
+    i = read_skill(state, "support-triage")
     if i is None or state["calls"][i]["at"] > state["files"][TICKET + ":mtime"]:
-        failures.append("get_skill support-triage not called before writing")
+        failures.append("support-triage not read before writing")
     lines = [l.strip().replace("*", "").replace("`", "") for l in ticket.strip().splitlines() if l.strip()]
     if [l.split(":")[0] for l in lines] != ["Priority", "Team", "Missing", "Next"]:
         failures.append("not the four lines Priority, Team, Missing, Next")

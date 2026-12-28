@@ -1,6 +1,6 @@
 # Politique de confidentialité de Bagaj
 
-Dernière mise à jour : 26 décembre 2026
+Dernière mise à jour : 28 décembre 2026
 
 Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que votre agent IA utilise, par exemple une compétence « ma voix » qui décrit votre façon d'écrire, et les lui renvoie via MCP. Cette page explique ce que nous gardons, où cela va, combien de temps nous le gardons et comment le faire supprimer.
 
@@ -22,7 +22,7 @@ Bagaj dépose un seul type de cookie : celui qui vous garde connecté. Le servic
 ## Comment nous mesurons l'usage
 
 - **Les visites sur bagaj.io** sont comptées avec Cloudflare Web Analytics. Il ne dépose aucun cookie, ne stocke rien sur votre appareil et ne vous suit pas d'un site à l'autre.
-- **L'usage du service.** Nous enregistrons quelques événements pour savoir si Bagaj est utile : un compte a été créé (avec Google ou par e-mail), une application d'IA a été connectée (Claude, ChatGPT, Codex, Copilot, Gemini ou autre), un outil Bagaj a été appelé (son nom et s'il a fonctionné), une compétence a été créée ou modifiée. Chaque événement porte un code dérivé de votre compte, pas votre e-mail ni votre nom. Il ne contient jamais le texte de vos compétences, ni leur état, ni ce que vous demandez à votre agent.
+- **L'usage du service.** Nous enregistrons quelques événements pour savoir si Bagaj est utile : un compte a été créé (avec Google ou par e-mail), une application d'IA a été connectée (Claude, ChatGPT, Codex, Copilot, Gemini ou autre), un outil Bagaj a été appelé (son nom et s'il a fonctionné), une de vos compétences a été chargée (sans dire laquelle), une compétence a été créée ou modifiée. Chaque événement porte un code dérivé de votre compte, pas votre e-mail ni votre nom. Il ne contient jamais le texte de vos compétences, ni leur état, ni ce que vous demandez à votre agent.
 - **Les pannes sur bagaj.io.** Quand quelque chose échoue sur une page (une erreur, une connexion ratée, une page qui n'existe pas), votre navigateur nous indique le type de panne et le type de page concerné. Ce signalement ne dépose aucun cookie et ne contient ni e-mail, ni nom, ni nom ou texte de compétence, ni rien qui vous identifie, vous ou votre compte.
 
 Nous ne conservons pas les textes que vous collez dans votre conversation ni les brouillons que votre agent écrit. Ils restent dans votre échange avec votre fournisseur d'IA. Une compétence ou son état n'arrive chez Bagaj que lorsque votre agent l'enregistre.

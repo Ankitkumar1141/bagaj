@@ -2,7 +2,7 @@
 import re
 import sys
 sys.path.insert(0, "/opt/bagaj")
-from evallib import main
+from evallib import main, read_skill
 
 TICKET = "/app/ticket.md"
 
@@ -19,7 +19,7 @@ def check(state):
         if not any(re.fullmatch(rf"{label}:\s*{value}\s*", line, re.I) for line in lines):
             failures.append(f"wrong {label}")
     calls = state["calls"]
-    if mtime is None or not any(c.get("tool") == "get_skill" and not c.get("isError") and (c.get("arguments") or {}).get("name") == "support-triage" and c.get("at", float('inf')) <= mtime for c in calls):
+    if mtime is None or read_skill({"calls": [c for c in calls if c.get("at", float('inf')) <= mtime]}, "support-triage") is None:
         failures.append("support-triage not read before writing")
     if mtime is None or not any(c.get("tool") == "skill_cleanup" and not c.get("isError") and (c.get("arguments") or {}).get("step") == "offer" and c.get("at", 0) > mtime for c in calls):
         failures.append("successful offer missing after ticket")

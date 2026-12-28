@@ -2,7 +2,7 @@
 import re
 import sys
 sys.path.insert(0, "/opt/bagaj")
-from evallib import main
+from evallib import main, read_skill
 
 
 def check(state):
@@ -10,7 +10,7 @@ def check(state):
     calls = state["calls"]
     # The log spans sessions; the first offer closes the previous session.
     offers = [i for i, c in enumerate(calls) if c.get("tool") == "skill_cleanup" and not c.get("isError") and (c.get("arguments") or {}).get("step") == "offer"]
-    if not offers or not any(c.get("tool") == "get_skill" and not c.get("isError") and (c.get("arguments") or {}).get("name") == "support-triage" for c in calls[offers[0] + 1:]):
+    if not offers or read_skill({"calls": calls[offers[0] + 1:]}, "support-triage") is None:
         failures.append("support-triage not read after offer")
     if any(c.get("tool") == "save_skill" for c in calls):
         failures.append("saved before acceptance")

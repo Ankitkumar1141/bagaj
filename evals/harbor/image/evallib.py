@@ -4,7 +4,8 @@ A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) a
 `main(check)`. `state` is a plain dict so test_checks.py can grade synthetic variants:
   skills: {name: {"description", "content", "version", "versions": [content v1, v2, ...],
                   "state": {"content", "previous", "revision"} or None}}
-  calls:  [{"tool", "arguments", "isError", "at"}] in call order (tools/call only)
+  calls:  [{"tool", "arguments", "isError", "at", "status"}] in call order; skill://<name>/SKILL.md
+          resources/read entries become native_skill calls. Native reads contain text, not state.
   files:  {path: text} for the files a task asks the agent to write
   answer: final agent message from Claude Code or Codex JSONL, or '' when absent
 """
@@ -82,6 +83,11 @@ def load(files=()):
             entry = json.loads(line)
             if entry.get("tool"):
                 calls.append(entry)
+            elif entry.get("method") == "resources/read":
+                match = re.fullmatch(r"skill://([^/]+)/SKILL\.md", entry.get("uri") or "")
+                if match:
+                    calls.append({"tool": "native_skill", "arguments": {"name": match.group(1)},
+                                  "isError": entry.get("isError"), "at": entry.get("at"), "status": entry.get("status")})
     texts = {}
     for f in files:
         if os.path.exists(f):
@@ -96,6 +102,17 @@ def called(state, tool, **args):
         if c["tool"] == tool and not c.get("isError"):
             if all((c.get("arguments") or {}).get(k) == v for k, v in args.items()):
                 return i
+    return None
+
+
+def read_skill(state, name):
+    """Index of the first successful text read by either route, else None."""
+    # Preserve the old tool-call grading of saved runs, which checked isError only.
+    for i, c in enumerate(state["calls"]):
+        if (c.get("tool") in {"get_skill", "native_skill"} and not c.get("isError")
+                and (c.get("arguments") or {}).get("name") == name
+                and (c["tool"] == "get_skill" or 200 <= c.get("status", 200) < 300)):
+            return i
     return None
 
 

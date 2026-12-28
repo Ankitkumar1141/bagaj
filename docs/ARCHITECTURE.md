@@ -13,7 +13,7 @@ One request handler (`worker/index.ts`) with a SQLite database (`DB`) and static
 | `/api/*` | JSON API for the web UI (session cookie) |
 | `/.well-known/oauth-*`, `/oauth/*` | OAuth 2.1 authorization server for MCP clients |
 | `/.well-known/openai-apps-challenge` | OpenAI Apps domain verification (GET) |
-| `/mcp` | MCP server, Streamable HTTP, stateless JSON responses, Bearer token |
+| `/mcp` | MCP server, Streamable HTTP, stateless JSON responses, Bearer token; serves the user's skills natively and as tools |
 | `/privacy`, `/terms`, `/support`, `/legal-notice` | static legal HTML generated from `docs/legal` (bagaj.io only) |
 | everything else | the React SPA |
 
@@ -67,7 +67,8 @@ On a self-hosted copy only the D1 counter `mcp_usage_days` below exists, in its 
 
 - Cloudflare Web Analytics (site `bagaj.io`, cookieless beacon in `index.html` and the legal pages) counts visits and page views.
 - `worker/analytics.ts` `track()` writes product events to Workers Analytics Engine (binding `EVENTS`, dataset `bagaj_events`): `signup` (blob2 `email`/`google`), `connect` (blob3 AI tool family from the OAuth client name), `mcp_call` (blob2 tool name, blob4 `ok`/`error`), `skill_created` and `skill_updated` (blob2 `web`/`mcp`). `index1` is an HMAC of the user id with `AUTH_SECRET`; never an email, skill text, prompt or tool argument. Rows are kept 3 months.
-- `countMcpCall()` adds every MCP tool call (read or write, ok or error) to D1 `mcp_usage_days` (`userKey` = the same HMAC key, `day` = UTC `YYYY-MM-DD`, `calls`). Daily active accounts: `SELECT day, COUNT(*) AS accounts, SUM(calls) AS calls FROM mcp_usage_days GROUP BY day ORDER BY day DESC`. The counter starts on 13 Dec 2026; before that only Analytics Engine holds calls (2 on 2 Dec, from the QA probe).
+- A skill loaded natively (see [Native skills](#native-skills)) counts as an `mcp_call` named `native_skill`, without the skill's name.
+- `countMcpCall()` adds every MCP tool call (read or write, ok or error) and every native load to D1 `mcp_usage_days` (`userKey` = the same HMAC key, `day` = UTC `YYYY-MM-DD`, `calls`). Daily active accounts: `SELECT day, COUNT(*) AS accounts, SUM(calls) AS calls FROM mcp_usage_days GROUP BY day ORDER BY day DESC`. The counter starts on 13 Dec 2026; before that only Analytics Engine holds calls (2 on 2 Dec, from the QA probe).
 - `npm run kpis` prints the last 7 days against the 7 before (visits, sign-ups, activated sign-ups, weekly active users, active users per AI tool, MCP error rate, D1 totals). It reads a read-only token (Account Analytics Read + D1 Read) from `CLOUDFLARE_API_TOKEN` or `~/.config/bagaj/kpis-token`. A Hermes cron posts it to Discord every Monday at 09:00 Paris.
 
 ## Failure reports
@@ -157,7 +158,34 @@ Same shape as Calmly's tutor connector (`~/repos/remix-of-ai-simplified/workers/
 
 ## MCP server
 
-`@modelcontextprotocol/sdk` `McpServer` + `WebStandardStreamableHTTPServerTransport` (stateless, `enableJsonResponse`), one server per request, bound to the token's user.
+`@modelcontextprotocol/server` `McpServer`, one server per request, bound to the token's user (`makeServer` in `worker/mcp.ts`). The Bearer token is checked first, whatever the protocol. Then `worker/oauth.ts` picks how to answer:
+
+- **MCP revision 2026-07-28** (`server/discover`): `createMcpHandler`.
+- **Earlier revisions** (`initialize`): `WebStandardStreamableHTTPServerTransport`, stateless with `enableJsonResponse`, because the fallback built into `createMcpHandler` answers in SSE.
+
+Both serve the same tools and skills. `listChanged` is declared `false`: Bagaj publishes no change event, and `subscriptions/listen` then ends at once instead of holding a stream open (the Node server reads each response whole).
+
+### Native skills
+
+Bagaj declares the MCP [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`), so an AI that supports it lists the user's skills when it connects and loads the right one by itself, without calling `list_skills` (`../IDEA.md`, decision 33). Code: `worker/native-skills.ts`.
+
+| Method | Answer |
+| --- | --- |
+| `skills/list` | the 100 skills saved last (Claude shows 100 per server) |
+| `skills/get` | the entry of any of the user's skills, listed or not |
+| `resources/read` | the text at `skill://<name>/SKILL.md`, the only file of a skill |
+
+- **Private.** Every query is bound to the token's user, and results carry `cacheScope: "private"` and `ttlMs: 0`. Another user's skill answers « not found » (`-32602`); a revoked token gets 401.
+- **The served text is the stored text, with two exceptions.** Size and SHA-256 digest are computed on what is served; the stored text never changes.
+  1. Bagaj accepts front matter that YAML refuses (`description: Use when: writing`). Such a skill is served with a front matter rewritten from its name and description, otherwise Claude would drop it.
+  2. A skill with a `## State` section ends with a note asking the AI to call `get_skill` for the state. The state itself is not in the text: each save would change the digest, and Claude would ask the user to approve the skill again.
+- **`anthropic-skills`** is a name Claude reserves, and it can hide every skill of a server that uses it. A skill saved under that name is served by the tools only.
+- **Where it loads:** [Claude's list](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported). Not in `claude -p`, so `evals/harbor` cannot measure it: check it in an interactive session.
+- **Known gap:** the clean-up reminder is only in the `list_skills` result, so a conversation that loads its skill natively does not show it. Decision 37 covers it.
+
+### Tools
+
+They stay for the AIs without the extension, and for everything the extension does not do: saving, state, settings, clean-up.
 
 | Tool | Annotations | Input | Result |
 | --- | --- | --- | --- |
@@ -223,7 +251,7 @@ React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) +
 
 ## Checks
 
-- `npm test` — node test runner with Miniflare D1: skill save, versions, diff, OAuth + MCP flow, and the Node server started as a real process.
+- `npm test` — node test runner with Miniflare D1: skill save, versions, diff, OAuth + MCP flow, native skills on the 2026-07-28 revision, and the Node server started as a real process.
 - `npm run test:sqlite` — the same tests on the SQLite adapter of the Node server.
 - `npm run typecheck`, `npm run build`.
 - Local: `.dev.vars` with `AUTH_SECRET`, `npm run db:migrate:local`, `npm run worker:dev`.

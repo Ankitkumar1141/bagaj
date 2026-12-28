@@ -27,7 +27,7 @@
     "test:sqlite": "TEST_DB=sqlite node --import tsx --test --test-force-exit tests/*.test.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.5.0",
     "better-auth": "1.7.18",
     "diff": "^9.0.0",
     "zod": "^4.6.7"
@@ -36,6 +36,7 @@
     "@cloudflare/workers-types": "^5.20261201.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/newsreader": "^5.3.0",
+    "@modelcontextprotocol/client": "2.5.0",
     "@radix-ui/react-alert-dialog": "^1.2.1",
     "@radix-ui/react-dropdown-menu": "^2.2.1",
     "@radix-ui/react-label": "^2.1.17",

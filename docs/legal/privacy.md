@@ -1,6 +1,6 @@
 # Bagaj privacy policy
 
-Last updated: 26 December 2026
+Last updated: 28 December 2026
 
 Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, such as a "my voice" skill that describes how you write, and serves them back to your agent through MCP. This page explains what we keep, where it goes, how long we keep it and how to have it removed.
 
@@ -22,7 +22,7 @@ Bagaj sets one kind of cookie: the one that keeps you signed in. The service nee
 ## How we measure use
 
 - **Visits to bagaj.io** are counted with Cloudflare Web Analytics. It sets no cookie, stores nothing on your device and does not follow you across sites.
-- **Use of the service.** We record a few events to know whether Bagaj helps: an account was created (with Google or with email), an AI app was connected (Claude, ChatGPT, Codex, Copilot, Gemini or another), a Bagaj tool was called (its name and whether it worked), a skill was created or updated. Each event carries a code derived from your account, not your email or your name. It never contains the text of your skills, their state or what you ask your agent.
+- **Use of the service.** We record a few events to know whether Bagaj helps: an account was created (with Google or with email), an AI app was connected (Claude, ChatGPT, Codex, Copilot, Gemini or another), a Bagaj tool was called (its name and whether it worked), one of your skills was loaded (not which one), a skill was created or updated. Each event carries a code derived from your account, not your email or your name. It never contains the text of your skills, their state or what you ask your agent.
 - **Failures on bagaj.io.** When something breaks on a page (an error, a failed sign-in or connection, a page that does not exist), your browser tells us what kind of failure it was and on which type of page. The report sets no cookie and contains no email, name, skill name or skill text, and nothing that identifies you or your account.
 
 We do not store the texts you paste into your chat or the drafts your agent writes. Those stay in your conversation with your AI provider. A skill or its state only reaches Bagaj when your agent saves it.

@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 NAMED_GUIDANCE = '        "When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual. " +\n'
-INSTRUCTIONS_OPTION = '{ instructions });'
+INSTRUCTIONS_OPTION = '{ ...options, instructions });'
 
 
 def transform(source, text, instructions):
@@ -16,7 +16,7 @@ def transform(source, text, instructions):
     if instructions == 'absent':
         if source.count(INSTRUCTIONS_OPTION) != 1:
             raise ValueError('server instructions option changed; cannot produce absent variant')
-        source = source.replace(INSTRUCTIONS_OPTION, '{});', 1)
+        source = source.replace(INSTRUCTIONS_OPTION, '{ ...options });', 1)
     return source
 
 

@@ -13,11 +13,11 @@ def check(state):
     calls = state["calls"]
     def successful(c, tool):
         return c.get("tool") == tool and not c.get("isError") and 200 <= c.get("status", 200) < 300
-    if not any(successful(c, "list_skills") and any(
+    if not any((successful(c, "list_skills") or (successful(c, "native_skill") and (c.get("arguments") or {}).get("name") == "noma")) and any(
         successful(d, "get_skill") and (d.get("arguments") or {}).get("name") == "noma"
         for d in calls[i + 1:]) for i, c in enumerate(calls)):
-        failures.append("successful list_skills then get_skill noma required")
-    if any(c.get("tool") not in {"list_skills", "get_skill", "get_settings"} for c in calls):
+        failures.append("successful list_skills or native read of noma, then get_skill noma required")
+    if any(c.get("tool") not in {"list_skills", "get_skill", "get_settings", "native_skill"} for c in calls):
         failures.append("non-read-only MCP call attempted")
     if not re.search(r"\bcobalt\s+lantern\b", state.get("answer", ""), re.I):
         failures.append("final answer missing call sign")

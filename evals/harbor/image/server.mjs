@@ -112,6 +112,7 @@ createServer(async (req, res) => {
         at: Date.now(),
         status: response.status,
         method: request?.method ?? null,
+        uri: request?.params?.uri ?? null,
         tool: request?.method === "tools/call" ? request.params?.name : null,
         arguments: request?.method === "tools/call" ? request.params?.arguments : null,
         isError: reply?.result?.isError ?? Boolean(reply?.error),

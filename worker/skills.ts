@@ -64,6 +64,18 @@ export async function listSkills(db: D1Database, userId: string) {
       .all()
   ).results;
 }
+export async function listNativeSkills(db: D1Database, userId: string) {
+  // shortcut: only the 100 latest, Claude's limit per server; add paging when a client shows more.
+  return (
+    await db
+      .prepare(
+        "SELECT name,description,content FROM skills WHERE userId=? AND name<>? ORDER BY updatedAt DESC LIMIT 100",
+      )
+      .bind(userId, "anthropic-skills")
+      .all<Pick<Skill, "name" | "description" | "content">>()
+  ).results;
+}
+export const hasState = (content: string) => /^##[ \t]+State[ \t]*\r?$/im.test(content);
 export async function getSkill(db: D1Database, userId: string, name: string, version?: number) {
   const skill = await db
     .prepare("SELECT * FROM skills WHERE userId=? AND name=?")
@@ -103,7 +115,7 @@ export async function getState(db: D1Database, userId: string, name: string) {
     }>();
   if (!row) return missing();
   return {
-    enabled: /^##[ \t]+State[ \t]*\r?$/im.test(row.skillContent),
+    enabled: hasState(row.skillContent),
     content: row.content ?? "",
     previous: row.previous ?? "",
     revision: row.revision ?? 0,

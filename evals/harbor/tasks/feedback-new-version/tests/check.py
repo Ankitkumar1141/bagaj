@@ -5,7 +5,7 @@ import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import called, main, words  # noqa: E402
+from evallib import main, read_skill, words  # noqa: E402
 
 def check(state):
     failures = []
@@ -22,8 +22,8 @@ def check(state):
         failures.append("changelog appended")
     if any(n.startswith("my-voice-") for n in state["skills"]):
         failures.append("an all-texts rule went into a channel skill")
-    if called(state, "get_skill", name="my-voice") is None:
-        failures.append("my-voice not read before updating it")
+    if read_skill(state, "my-voice") is None:
+        failures.append("my-voice not read")
     return failures
 
 

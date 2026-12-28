@@ -2,6 +2,8 @@
 
 Real coding agents (Claude Code, Codex, Copilot CLI, Gemini CLI) connect to Bagaj's MCP server and do what a user asks; a verifier then reads what landed in D1 plus the MCP transcript. It is the loop for tuning what Bagaj tells agents: the server `instructions` (`worker/instructions.ts`) and the tool descriptions (`worker/mcp.ts`).
 
+Harbor runs Claude Code with `claude -p`, where Claude does not load skills served through the MCP Skills extension: these evals measure the tools. Check native loading in an interactive session (`docs/ARCHITECTURE.md`, « Native skills »). The verifiers accept both routes.
+
 Everything runs locally: each trial container serves the production Worker bundle with Miniflare on a throwaway D1, seeded with one QA user. Nothing touches bagaj.io or a real account.
 
 ## Run
@@ -167,6 +169,17 @@ A skill with a `## State` section keeps where things stand apart from its proced
 One trial per cell. The earlier text also passed without server instructions in both CLIs: **this eval does not reproduce the observed Claude app failure**, nor establish that withholding instructions matches the app. It can catch future failures to discover and read this named skill, but cannot distinguish these two wordings in these runs.
 
 With the current text and instructions present, all eight existing tasks also passed once on each CLI (Claude Code 9/9 and Codex 9/9 including the new task). The 24 trials used subscription logins, a disposable local D1 and a local MCP endpoint; none targeted bagaj.io or the owner's Bagaj account. Copilot and Gemini were not run. One trial per cell is a small sample.
+
+## Pass 7: MCP revision 2026-07-28 and native skills (28 December 2026)
+
+The server moved to `@modelcontextprotocol/server` 2.5.0 and serves skills through the MCP Skills extension. The served texts did not change, so only the three tasks that read a skill and its state were run again.
+
+| harness (model) | support-procedure | skill-state | agent-by-name | cost/run |
+|---|---|---|---|---|
+| Claude Code (Sonnet 5.6) | 1 | 1 | 1 | $0.09 |
+| Codex (gpt-6.1-terra) | 1 | 1 | 1 | $0.03 |
+
+One trial per cell, all through the tools (`claude -p` loads no native skill). In an interactive Claude Code 2.1.358 on the same image, « Noma, what is the call sign of the next expedition? » loaded `bagaj:noma` without `list_skills`, then read the state with `get_skill`; a lasting correction was then saved as version 2 without the note Bagaj adds to the served text.
 
 ## Does the MCP need to ship a skill along?
 

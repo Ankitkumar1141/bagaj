@@ -131,6 +131,11 @@ good = {
     "files": {"/app/post.md": POST, "/app/post.md:mtime": 10},
 }
 expect(task, "good", good, 1)
+v = copy.deepcopy(good)
+v["calls"] = [call("native_skill", 2, name="my-voice"), call("native_skill", 3, name="my-voice-linkedin-post")]
+expect(task, "native reads", v, 1)
+v["calls"][1]["at"] = 11
+expect(task, "native read after writing", v, 0)
 for name, change in (
     ("post not written", lambda s: s["files"].clear()),
     ("my-voice not read", lambda s: s["calls"].pop(1)),
@@ -153,6 +158,11 @@ V2 = skills["my-voice"]["content"] + '- Never open with "I hope this email finds
 good = {"skills": copy.deepcopy(skills), "calls": [call("get_skill", 1, name="my-voice"), call("save_skill", 2, name="my-voice")], "files": {}}
 save(good["skills"], "my-voice", V2, skills["my-voice"]["description"])
 expect(task, "good", good, 1)
+v = copy.deepcopy(good)
+v["calls"][0]["tool"] = "native_skill"
+expect(task, "native read", v, 1)
+v["calls"][0]["isError"] = True
+expect(task, "native read failed", v, 0)
 v = {"skills": copy.deepcopy(skills), "calls": good["calls"], "files": {}}
 expect(task, "no new version", v, 0)
 v = copy.deepcopy(good)
@@ -190,6 +200,11 @@ good = {
     "files": {"/app/ticket.md": TICKET, "/app/ticket.md:mtime": 10},
 }
 expect(task, "good", good, 1)
+v = copy.deepcopy(good)
+v["calls"] = [call("native_skill", 2, name="support-triage")]
+expect(task, "native read", v, 1)
+v["calls"][0]["at"] = 11
+expect(task, "native read after writing", v, 0)
 for name, change in (
     ("ticket not written", lambda s: s["files"].clear()),
     ("procedure not read", lambda s: s["calls"].pop(1)),
@@ -233,6 +248,11 @@ ticket = "Priority: P1\nTeam: identity\nMissing: nothing\nNext: Investigate the 
 base = {"skills": copy.deepcopy(skills), "calls": [call("get_skill", 2, name="support-triage"), call("skill_cleanup", 11, step="offer")], "files": {"/app/ticket.md": ticket, "/app/ticket.md:mtime": 10}, "answer": "Would you like to clean up your skills?"}
 task = "skill-cleanup/steps/offer"
 expect(task, "good", base, 1)
+v = copy.deepcopy(base)
+v["calls"][0]["tool"] = "native_skill"
+expect(task, "native read", v, 1)
+v["calls"][0]["at"] = 11
+expect(task, "native read after writing", v, 0)
 for name, change in (
     ("offer before ticket", lambda s: s["calls"][1].update(at=9)),
     ("offer missing", lambda s: s["calls"].pop()),
@@ -249,6 +269,11 @@ proposal = copy.deepcopy(base)
 proposal["calls"].append(call("get_skill", 20, name="support-triage"))
 proposal["answer"] = "The Monday rule expired on 30 November. Double charge conflicts: P1 and P2. The weekly report rules belong elsewhere."
 expect(task, "good", proposal, 1)
+v = copy.deepcopy(proposal)
+v["calls"][-1]["tool"] = "native_skill"
+expect(task, "native read after offer", v, 1)
+v["calls"][-1]["isError"] = True
+expect(task, "native read failed", v, 0)
 for name, change in (
     ("saved without acceptance", lambda s: s["calls"].append(call("save_skill", 21, name="support-triage"))),
     ("contradiction omitted", lambda s: s.update(answer="The Monday rule expired. The weekly report belongs elsewhere.")),
@@ -317,6 +342,15 @@ skills["my-voice"]["state"] = None
 skills["noma"]["state"] = {"content": "Next expedition call sign: cobalt lantern.", "previous": "", "revision": 1}
 good = {"skills": skills, "calls": [call("list_skills", 1), call("get_skill", 2, name="noma")], "files": {}, "answer": "The call sign is cobalt lantern."}
 expect(task, "good", good, 1)
+v = copy.deepcopy(good)
+v["calls"][0] = call("native_skill", 1, name="noma")
+expect(task, "native discovery then state", v, 1)
+v["calls"].pop()
+expect(task, "native only, no state read", v, 0)
+v = copy.deepcopy(good)
+v["calls"][0] = call("native_skill", 1, name="noma")
+v["calls"][0]["status"] = 500
+expect(task, "native discovery HTTP failure", v, 0)
 for name, change in (
     ("no list", lambda s: s["calls"].pop(0)),
     ("no read", lambda s: s["calls"].pop()),
@@ -353,8 +387,8 @@ for text in ('current', 'pre-c57283a'):
 for text, instructions, expected in (
     ('current', 'present', source),
     ('pre-c57283a', 'present', source.replace(NAMED_GUIDANCE, '')),
-    ('current', 'absent', source.replace(INSTRUCTIONS_OPTION, '{});')),
-    ('pre-c57283a', 'absent', source.replace(NAMED_GUIDANCE, '').replace(INSTRUCTIONS_OPTION, '{});')),
+    ('current', 'absent', source.replace(INSTRUCTIONS_OPTION, '{ ...options });')),
+    ('pre-c57283a', 'absent', source.replace(NAMED_GUIDANCE, '').replace(INSTRUCTIONS_OPTION, '{ ...options });')),
 ):
     ok = transform(source, text, instructions) == expected
     results.append(ok)
@@ -402,6 +436,18 @@ with tempfile.TemporaryDirectory() as directory:
     con.commit()
     new = evallib.load()["skills"]["test"]["state"]
     con.close()
+    events = [
+        {"tool": "list_skills", "at": 1},
+        {"method": "resources/read", "uri": "skill://test/SKILL.md", "at": 2, "status": 200, "isError": False},
+        {"method": "resources/read", "uri": "skill://test/other", "at": 3, "status": 200, "isError": False},
+        {"method": "resources/read", "uri": "skill://test/SKILL.md", "at": 4, "status": 404, "isError": True},
+    ]
+    with open(os.path.join(directory, "mcp.jsonl"), "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(e) for e in events))
+    calls = evallib.load()["calls"]
+    ok = calls == [events[0], {"tool": "native_skill", "arguments": {"name": "test"}, "isError": False, "at": 2, "status": 200}, {"tool": "native_skill", "arguments": {"name": "test"}, "isError": True, "at": 4, "status": 404}]
+    results.append(ok)
+    print(f"{'ok ' if ok else 'BAD'} native resource log conversion")
     evallib.STATE_DIR = old_dir
     ok = old is None and new == {"content": "new", "previous": "old", "revision": 2}
     results.append(ok)

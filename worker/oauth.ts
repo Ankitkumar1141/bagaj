@@ -1,4 +1,8 @@
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  WebStandardStreamableHTTPServerTransport,
+  createMcpHandler,
+  isLegacyRequest,
+} from "@modelcontextprotocol/server";
 import type { Env } from "./index";
 import { aiTool, track } from "./analytics";
 import { makeServer } from "./mcp";
@@ -10,7 +14,7 @@ const headers = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers":
-    "authorization, content-type, mcp-protocol-version, mcp-session-id, last-event-id",
+    "authorization, content-type, mcp-protocol-version, mcp-session-id, mcp-method, mcp-name, last-event-id",
   "access-control-expose-headers": "www-authenticate, mcp-session-id",
 };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
@@ -331,21 +335,28 @@ export async function handleOAuth(request: Request, env: Env) {
     } catch {
       return error("invalid_request");
     }
-    const server = makeServer(env, grant.userId, aiTool(grant.clientName)),
-      transport = new WebStandardStreamableHTTPServerTransport({
+    let res: Response;
+    if (await isLegacyRequest(request, parsedBody)) {
+      const server = makeServer(env, grant.userId, aiTool(grant.clientName));
+      const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
       });
-    try {
-      await server.connect(transport);
-      const res = await transport.handleRequest(request, { parsedBody });
-      const h = new Headers(res.headers);
-      for (const [k, v] of Object.entries(headers)) h.set(k, v);
-      return new Response(res.body, { status: res.status, headers: h });
-    } finally {
-      await transport.close();
-      await server.close();
+      try {
+        await server.connect(transport);
+        res = await transport.handleRequest(request, { parsedBody });
+      } finally {
+        await transport.close();
+        await server.close();
+      }
+    } else {
+      res = await createMcpHandler(() => makeServer(env, grant.userId, aiTool(grant.clientName)), {
+        legacy: "reject",
+      }).fetch(request, { parsedBody });
     }
+    const responseHeaders = new Headers(res.headers);
+    for (const [k, v] of Object.entries(headers)) responseHeaders.set(k, v);
+    return new Response(res.body, { status: res.status, headers: responseHeaders });
   }
   return error("invalid_request", 404);
 }

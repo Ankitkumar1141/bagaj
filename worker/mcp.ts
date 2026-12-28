@@ -1,8 +1,9 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { countMcpCall, track } from "./analytics";
 import type { Env } from "./index";
 import { instructions } from "./instructions";
+import { nativeSkills } from "./native-skills";
 import { getUsage } from "./plans";
 import {
   getCleanup,
@@ -35,7 +36,12 @@ const result = (data: Record<string, unknown>, text = JSON.stringify(data, null,
   structuredContent: data,
 });
 export function makeServer(env: Env, userId: string, tool = "other") {
-  const server = new McpServer({ name: "bagaj", version: "0.1.0" }, { instructions });
+  // Bagaj publishes no change event: declaring one would keep every `subscriptions/listen` stream open for nothing.
+  const options = {
+    capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+  };
+  const server = new McpServer({ name: "bagaj", version: "0.1.0" }, { ...options, instructions });
+  nativeSkills(env, userId, tool).attach(server);
   // Every tool call writes one `mcp_call` event (tool name, ok/error) and adds 1 to the account's daily D1 counter; arguments are never recorded.
   const register = server.registerTool.bind(server);
   server.registerTool = ((

@@ -1,0 +1,68 @@
+import {
+  SkillCatalogError,
+  SkillsExtension,
+  skillEntry,
+} from "@modelcontextprotocol/server/ext/skills";
+import { countMcpCall, track } from "./analytics";
+import type { Env } from "./index";
+import { DomainError, getSkill, hasState, listNativeSkills } from "./skills";
+
+function skillNameFromUri(uri: string) {
+  const name = /^skill:\/\/([a-z0-9]+(?:-[a-z0-9]+)*)\/SKILL\.md$/.exec(uri)?.[1];
+  return name && name.length <= 64 && name !== "anthropic-skills" ? name : undefined;
+}
+
+export function nativeSkills(env: Env, userId: string, tool: string) {
+  async function render(skill: { name: string; description: string; content: string }) {
+    let text = skill.content;
+    if (hasState(text))
+      text += `\n\n---\nAdded by Bagaj, not part of the skill: this skill keeps a state, which is not in this text. Before you answer, call Bagaj's \`get_skill\` tool with name \`${skill.name}\` to read where things stand and the revision to send back with \`save_state\`.\n`;
+    let entry;
+    try {
+      entry = await skillEntry(skill.name, { "SKILL.md": text });
+    } catch (error) {
+      if (!SkillCatalogError.isInstance(error)) throw error;
+      // Bagaj accepts front matter that YAML refuses (`description: Use when: writing`); Claude would drop the skill.
+      text = text.replace(
+        /^---\s*\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,
+        () => `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n---\n`,
+      );
+      entry = await skillEntry(skill.name, { "SKILL.md": text });
+    }
+    return { entry, text };
+  }
+  async function lookup(uri: string) {
+    const name = skillNameFromUri(uri);
+    if (!name) return undefined;
+    try {
+      return await render(await getSkill(env.DB, userId, name));
+    } catch (error) {
+      if (error instanceof DomainError && error.status === 404) return undefined;
+      throw error;
+    }
+  }
+  return new SkillsExtension({
+    cacheHint: { ttlMs: 0, cacheScope: "private" },
+    source: {
+      async list() {
+        return {
+          skills: await Promise.all(
+            (await listNativeSkills(env.DB, userId)).map(
+              async (skill) => (await render(skill)).entry,
+            ),
+          ),
+        };
+      },
+      async get(uri) {
+        return (await lookup(uri))?.entry;
+      },
+      async read(uri) {
+        const skill = await lookup(uri);
+        if (!skill) return undefined;
+        await track(env, "mcp_call", userId, { detail: "native_skill", tool, outcome: "ok" });
+        await countMcpCall(env, userId);
+        return { text: skill.text, mimeType: "text/markdown" };
+      },
+    },
+  });
+}
