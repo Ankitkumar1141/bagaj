@@ -2,30 +2,30 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bagaj",
   "version": "1.0.0",
-  "description": "Keep your writing voice as a skill that ChatGPT reads before writing in your name and updates from your feedback.",
+  "description": "Keep how you want each task done as a skill that ChatGPT reads before it starts and updates from your corrections.",
   "author": {
     "name": "HaveSomeCode",
     "email": "z@havesomecode.io",
     "url": "https://bagaj.io"
   },
   "homepage": "https://bagaj.io",
-  "keywords": ["writing", "voice", "style", "skills", "agent skills", "tone", "linkedin", "email"],
+  "keywords": ["skills", "agent skills", "instructions", "workflow", "procedures", "writing", "voice", "productivity"],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Bagaj",
-        "shortDescription": "Your writing voice as a skill",
-        "longDescription": "Bagaj keeps how you write as a skill, so ChatGPT writes posts, emails and messages that sound like you.\n\nGive ChatGPT two or three texts you wrote yourself. Bagaj saves a \"my-voice\" skill from them: your tone, sentence length, words you use and words you avoid. Before writing anything in your name, ChatGPT reads that skill. When you correct a draft (\"never use exclamation marks\"), the lasting preference is added to the skill, and ChatGPT shows you exactly what changed.\n\nEvery change is a new version. You can read, edit and compare every version at bagaj.io. Skills use the open Agent Skills format (SKILL.md), and the same skills work in Claude and other assistants connected to Bagaj.\n\nFor people who write in their own name: posts, client emails, team notes.\n\nLimits: Bagaj stores and reads your skills; it does not post, send or delete anything for you. You can choose to be asked before each skill update. Skills are stored encrypted at rest on Bagaj's servers and are not used to train models.",
+        "shortDescription": "Your way of working, as skills",
+        "longDescription": "Bagaj keeps how you want each task done as a skill: a page of instructions that ChatGPT reads before it starts.\n\nExplain how you do a task, or give a few examples. ChatGPT writes the skill and saves it in Bagaj: a meeting report, a support procedure, a campaign brief, or the way you write. When you correct a result (« always put the decision first »), the lasting preference is added to the skill, and ChatGPT shows you exactly what changed.\n\nEvery change is a new version. You can read, edit and compare every version at bagaj.io. Skills use the open Agent Skills format (SKILL.md), and the same skills work in Claude and other assistants connected to Bagaj.\n\nLimits: Bagaj stores and reads your skills; it does not post, send or delete anything for you. You can choose to be asked before each skill update. Skills are stored encrypted at rest on Bagaj's servers, and Bagaj does not use them to train models.",
         "developerName": "HaveSomeCode",
         "category": "Productivity",
-        "capabilities": ["Save your writing voice", "Write in your voice", "Learn from your feedback", "Keep every version"],
+        "capabilities": ["Save how you do a task", "Learn from your corrections", "Keep every version"],
         "websiteURL": "https://bagaj.io",
         "supportURL": "https://bagaj.io/support",
         "privacyPolicyURL": "https://bagaj.io/privacy",
         "termsOfServiceURL": "https://bagaj.io/terms",
         "defaultPrompt": [
+          "Ask me how I do a task I often give you, then save it as a skill in Bagaj.",
           "Here are 3 texts I wrote. Build my voice skill from them.",
-          "Write a LinkedIn post about our new release, in my voice.",
           "What skills do I have in Bagaj?"
         ],
         "brandColor": "#1F4D3A",
@@ -86,11 +86,11 @@
         "commerce_description": "Bagaj does not sell products or process payments in ChatGPT."
       },
       "publication": {
-        "release_notes": "First release: save your writing voice as a skill, write with it, update it from feedback with a visible diff, and read earlier versions.",
+        "release_notes": "First release: save how you do a task as a skill, use it, update it from your corrections with a visible diff, and read earlier versions.",
         "translations": {
           "fr-FR": {
-            "subtitle": "Votre style d'écriture",
-            "description": "Bagaj garde votre façon d'écrire sous forme de skill, pour que ChatGPT écrive des posts, e-mails et messages qui vous ressemblent.\n\nDonnez à ChatGPT deux ou trois textes écrits par vous. Bagaj en tire un skill « my-voice » : votre ton, la longueur de vos phrases, les mots que vous employez et ceux que vous évitez. Avant d'écrire en votre nom, ChatGPT relit ce skill. Quand vous corrigez un brouillon (« jamais de points d'exclamation »), la préférence durable s'ajoute au skill et ChatGPT vous montre exactement ce qui a changé.\n\nChaque modification crée une version. Vous pouvez lire, modifier et comparer chaque version sur bagaj.io. Les skills suivent le format ouvert Agent Skills (SKILL.md) et fonctionnent aussi dans Claude et les autres assistants connectés à Bagaj.\n\nLimites : Bagaj enregistre et lit vos skills ; il ne publie, n'envoie et ne supprime rien à votre place. Vous pouvez demander à être consulté avant chaque mise à jour. Les skills sont chiffrés au repos sur les serveurs de Bagaj et ne servent pas à entraîner des modèles."
+            "subtitle": "Vos façons de faire, en skills",
+            "description": "Bagaj garde votre façon de faire chaque tâche sous forme de skill : une page de consignes que ChatGPT lit avant de commencer.\n\nExpliquez comment vous faites une tâche, ou donnez quelques exemples. ChatGPT écrit le skill et l'enregistre dans Bagaj : un compte rendu de réunion, une procédure de support, un brief de campagne, ou votre façon d'écrire. Quand vous corrigez un résultat (« la décision toujours en premier »), la préférence durable s'ajoute au skill et ChatGPT vous montre exactement ce qui a changé.\n\nChaque modification crée une version. Vous pouvez lire, modifier et comparer chaque version sur bagaj.io. Les skills suivent le format ouvert Agent Skills (SKILL.md) et fonctionnent aussi dans Claude et les autres assistants connectés à Bagaj.\n\nLimites : Bagaj enregistre et lit vos skills ; il ne publie, n'envoie et ne supprime rien à votre place. Vous pouvez demander à être consulté avant chaque mise à jour. Les skills sont chiffrés au repos sur les serveurs de Bagaj, et Bagaj ne s'en sert pas pour entraîner des modèles."
           }
         }
       }

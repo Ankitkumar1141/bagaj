@@ -482,7 +482,8 @@ function Skills() {
           <div className="empty-mark">✳</div>
           <h2>No skills yet.</h2>
           <p>
-            Connect Bagaj to your AI, then send it 3 texts you wrote and ask it to build your voice.
+            Connect Bagaj to your AI, then ask it to save how you do a task. Your writing voice is a
+            good first one.
           </p>
           <div className="heading-actions">
             <Link className="button button-primary" to="/connect">
@@ -1210,7 +1211,7 @@ function Connect() {
     <>
       <div className="section-heading">
         <div>
-          <div className="eyebrow">Take your voice with you</div>
+          <div className="eyebrow">Take your skills with you</div>
           <h1>Connect Bagaj to your AI</h1>
           <p className="muted">Add Bagaj once, then use your skills in your conversations.</p>
         </div>

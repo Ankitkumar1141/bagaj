@@ -213,7 +213,7 @@ test("self-hosted and hosted builds contain only their respective integrations",
         "frictions.havesomecode.io",
         "cloudflareinsights",
         "havesome-feedback.havesomecode.io",
-        "https://bagaj.io/icon.png",
+        "https://bagaj.io/og.png",
       ])
         assert.ok(text.includes(value), value);
       assert.ok((await readFile(join(outDir, "privacy/index.html"), "utf8")).includes("Privacy"));

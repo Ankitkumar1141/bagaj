@@ -148,44 +148,19 @@
 .lp .visual-label {
   margin-bottom: 17px;
 }
-.lp .live-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--tag);
-  margin-right: 7px;
-}
-.lp .terminal-command,
-.lp .tool-list,
 .lp .calls,
 .lp .skill-link {
   font: 0.7rem/1.8 var(--mono);
   overflow-wrap: anywhere;
 }
-.lp .terminal-command span,
 .lp .flow-arrow {
   color: var(--tag);
 }
-.lp .terminal-command {
-  margin-bottom: 28px;
-}
-.lp .connect-grid {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 22px;
-  align-items: center;
-}
-.lp .connect-grid img,
-.lp .settings-visual img {
+.lp .settings-visual img,
+.lp .proof-visual img {
   width: 100%;
   height: auto;
   display: block;
-}
-.lp .tool-list > div:not(.visual-label) {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--forest-bright);
 }
 .lp .chat-bubble {
   background: var(--ink-3);
@@ -193,6 +168,79 @@
   border-left: 2px solid var(--tag);
   font: 0.85rem/1.6 var(--sans);
   white-space: pre-wrap;
+}
+.lp .check-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.lp .chat-bubble.ai {
+  background: none;
+  border-left-color: var(--forest);
+}
+.lp .chat-bubble.answer {
+  justify-self: start;
+  min-width: 70px;
+}
+.lp .check-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lp .check-results .panel-heading {
+  gap: 8px;
+  font-size: 0.72rem;
+}
+.lp .check-results .used {
+  color: var(--tag);
+}
+.lp .check-results p {
+  margin: 0;
+  padding: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.8rem/1.6 var(--sans);
+}
+.lp .badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+.lp .state {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  color: var(--paper);
+  font: 500 0.75rem/1.6 var(--mono);
+  white-space: normal;
+}
+.lp .state.helps {
+  border-color: var(--forest);
+  color: var(--forest-bright);
+}
+.lp .proof-visual {
+  max-width: 1018px;
+  border: 1px solid var(--line-strong);
+  background: var(--ink);
+}
+.lp .proof-section .badge-row {
+  margin-top: 30px;
+}
+.lp .proof-lines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+  max-width: 1018px;
+  margin-top: 25px;
+  color: var(--paper-dim);
+  line-height: 1.65;
+}
+.lp .proof-lines p {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 .lp .source-cards {
   display: grid;
@@ -498,20 +546,21 @@
   .lp .scene-copy {
     position: static;
   }
-  .lp .source-cards {
-    grid-template-columns: 1fr;
+  .lp .source-cards,
+  .lp .check-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp .proof-lines {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .lp .source-card p {
     font-size: 0.85rem;
   }
   .lp .build-grid,
-  .lp .connect-grid,
   .lp .yours-section,
   .lp .account-band {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .lp .connect-grid img {
-    max-width: 300px;
   }
   .lp .settings-visual {
     padding: 20px 0 0;
@@ -546,32 +595,22 @@
 }
 @keyframes lp-appear {
   from {
-    opacity: 0.15;
-    filter: contrast(2);
+    opacity: 0;
   }
   to {
     opacity: 1;
-    filter: none;
   }
 }
-.lp .scene-visual.is-visible .terminal-command {
-  animation: lp-type 1.8s steps(55, end) both;
-}
-.lp .scene-visual.is-visible .connect-grid img {
-  animation: lp-appear 1.2s 1.3s both;
-}
+/* !important: the app stylesheet zeroes durations under reduced motion; these reveals keep playing. */
 .lp .scene-visual.is-visible .source-card {
-  animation: lp-appear 1s both;
+  animation: lp-appear 1s both !important;
 }
 .lp .scene-visual.is-visible .diff-added {
-  animation: lp-type 1.5s steps(45, end) both;
+  animation: lp-type 1.5s steps(45, end) both !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  .lp *,
-  .lp *::before,
-  .lp *::after {
-    scroll-behavior: auto !important;
-    animation: none !important;
-    transition-duration: 0.01ms !important;
-  }
+.lp .scene-visual:not(.is-visible) .reveal {
+  opacity: 0;
+}
+.lp .scene-visual.is-visible .reveal {
+  animation: lp-appear 0.8s var(--d) both !important;
 }

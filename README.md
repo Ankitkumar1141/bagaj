@@ -1,12 +1,14 @@
 <div align="center">
 
-<img src="docs/img/hero.png" alt="Bagaj: a « my voice » skill, versioned and served to every AI you use" width="100%">
+<img src="docs/img/hero.png" alt="Bagaj: the same task without and with a skill, and the user's choice" width="100%">
 
 # Bagaj
 
-**Your writing voice, in every AI you use.**
+**Skills that work, with the proof.**
 
-Bagaj keeps a « my voice » skill (Agent Skills `SKILL.md`) and hands it to Claude, ChatGPT or Gemini through a remote MCP connector. Your AI writes; Bagaj stores, versions and serves the skill.
+A skill is a page of instructions your AI reads before a task: how you write a meeting report, sort a support ticket or answer a client. Bagaj keeps your skills and hands them to Claude, ChatGPT or Gemini through a remote MCP connector.
+
+To know whether a skill helps, your AI does the same task without it, then with it, and you choose.
 
 [![Site](https://img.shields.io/badge/site-bagaj.io-8fc39d?labelColor=0b0d0b)](https://bagaj.io)
 [![Remote MCP](https://img.shields.io/badge/remote_MCP-bagaj.io%2Fmcp-8fc39d?labelColor=0b0d0b)](https://bagaj.io/connect)
@@ -25,17 +27,23 @@ Add this connector URL to your AI:
 https://bagaj.io/mcp
 ```
 
-Sign in when your AI asks, then give it a few of your texts and say « learn my voice ». [bagaj.io/connect](https://bagaj.io/connect) walks you through Claude, Claude Code, Codex, ChatGPT, Gemini CLI and GitHub Copilot, and gives a prompt a coding agent can run to add Bagaj by itself. The old address `https://backpack.chtatar-zacaria.workers.dev/mcp` keeps working.
+Sign in when your AI asks, then send « Ask me how I do a task I often give you, then save it as a skill in Bagaj ». [bagaj.io/connect](https://bagaj.io/connect) walks you through Claude, Claude Code, Codex, ChatGPT, Gemini CLI and GitHub Copilot, and gives a prompt a coding agent can run to add Bagaj by itself. The old address `https://backpack.chtatar-zacaria.workers.dev/mcp` keeps working.
 
 ## Features
 
-<img src="docs/img/demo.gif" alt="Copying the connector URL, opening a skill and reading the change the AI just saved" width="100%">
+<img src="docs/img/demo.gif" alt="Copying the connector URL, opening a skill and reading the checks done on it" width="100%">
+
+### Check that a skill helps
+
+Your AI does a real task without the skill, then with it. You choose between A and B before you know which is which. The skill's page keeps your choice with the version, the AI and the date, and shows how many checks you did. A skill that makes no difference, or makes things worse, is shown that way. Bagaj keeps your choice, never the two results.
+
+<img src="docs/img/feature-checks.png" alt="Checks tab of the order-problem skill: Helps on 3 checks, two preferred with the skill and one no difference" width="100%">
 
 ### Your AI writes the skill, Bagaj keeps it
 
-Your AI drafts your « my voice » skill in plain Markdown from your own texts and saves it to Bagaj. Every AI you connect loads the same skills, so a reply written in Claude and a post written in ChatGPT sound like the same person.
+Explain how you do a task, or send a few examples. Your AI writes the skill in plain Markdown and saves it to Bagaj, where every AI you connect can read it. Your writing voice can be one of them: send three texts you wrote and say « learn my voice ».
 
-<img src="docs/img/feature-skills.png" alt="Skills page listing my-voice, my-voice-client-email and my-voice-newsletter" width="100%">
+<img src="docs/img/feature-skills.png" alt="Skills page listing my-voice, photo-caption, order-problem and workshop-brief" width="100%">
 
 ### Every change is a version you can read
 
@@ -43,19 +51,27 @@ Correct your AI once (« sign my client emails Maya · Atelier Terre ») and it 
 
 <img src="docs/img/feature-history.png" alt="History tab showing version 2 of my-voice-client-email with the new sign-off as a diff" width="100%">
 
+### Skills that stay short
+
+Once a month, or after ten corrections, your AI offers to clean up: rules that repeat, contradict each other or no longer apply. Only what you accept is saved.
+
+### Bring your skills in, take them out
+
+Import skills from a ZIP, a folder or a public GitHub repository, with a preview before anything is saved. Export all of them as a ZIP of `<name>/SKILL.md`, which Claude Code and Codex read as is. Bagaj stores the text of each skill; scripts and templates next to it are listed as not imported.
+
 ### One URL for every AI
 
-Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI: import the ones you already have from a ZIP, a folder or a public GitHub repository, and export all of them as a ZIP whenever you want.
+Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI. Claude loads them by itself, through the MCP Skills extension.
 
 <img src="docs/img/feature-connect.png" alt="Connect page with the connector URL https://bagaj.io/mcp and the setup prompt" width="100%">
 
 ### You decide what your AI may save
 
-Let your AI save feedback and show you the change, or ask you first. Short verbatim excerpts from your texts stay off until you allow them, and any connected app can be disconnected. Skills are stored encrypted at rest and sent only to the AI you connect; your data is never used for training.
+Let your AI save feedback and show you the change, or ask you first. Short verbatim excerpts from your texts stay off until you allow them, and any connected app can be disconnected. Skills are stored encrypted at rest and sent only to the AI you connect. Bagaj runs no model and trains nothing on them.
 
 <img src="docs/img/feature-settings.png" alt="Settings page with plan usage, update mode, verbatim excerpts switch and connected apps" width="100%">
 
-<sub>All visuals use a fictional account (Maya, a ceramics studio) on a local demo server, not real user data. The change in the history was saved by a real Claude Code session through the MCP connector.</sub>
+<sub>All visuals use a fictional account (Maya, a ceramics studio) on a local demo server, not real user data. The checks were run by real Claude Code and Codex sessions through the MCP connector, and the change in the history was saved by a real Claude Code session.</sub>
 
 ## Objective
 

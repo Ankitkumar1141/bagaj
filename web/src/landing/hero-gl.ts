@@ -1,8 +1,8 @@
 const vertex = `attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}`;
 const fragment = `
 precision highp float;
-uniform vec2 u_size, u_source, u_pointer;
-uniform vec2 u_end[4], u_control[4];
+uniform vec2 u_size, u_source, u_pointer, u_travel;
+uniform vec2 u_end[2], u_control[2];
 uniform float u_time, u_mobile;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
@@ -17,13 +17,13 @@ void main(){
  float n=noise(p*.008+vec2(u_time*.012,-u_time*.008));
  float field=noise(p*.023-vec2(u_time*.02,0.));
  float bg=.018+.065*n+.025*field;
- float coreDist=length(p-u_source); float radius=mix(44.,26.,u_mobile);
+ float coreDist=length(p-u_source); float radius=mix(36.,26.,u_mobile);
  float orb=exp(-coreDist*coreDist/(radius*radius*.7));
  float rim=exp(-abs(coreDist-radius*.64)*.16)*.16;
  float textureOrb=(.55+.45*noise(p*.045+u_time*.035))*orb;
  float green=bg+textureOrb*.65+rim;
  float orange=0.; float white=textureOrb*.18;
- for(int j=0;j<4;j++){
+ for(int j=0;j<2;j++){
    vec2 prev=u_source; float closest=10000.; float nearest=0.;
    for(int k=1;k<=8;k++){
     float t=float(k)/8.; vec2 next=curve(u_source,u_control[j],u_end[j],t);
@@ -33,9 +33,8 @@ void main(){
    float wav=.5+.5*sin(nearest*65.-u_time*2.5+float(j)*3.);
    float line=exp(-closest*.55)*(.28+.23*wav)+exp(-closest*.055)*.06;
    green+=line;
-   float phase=mod(u_time-float(j)*2.1,8.4)/2.1;
-   float travel=clamp(phase*1.35,0.,1.);
-   float pulse=exp(-abs(nearest-travel)*32.)*exp(-closest*.18)*step(phase,.78);
+   float travel=u_travel[j];
+   float pulse=exp(-abs(nearest-travel)*32.)*exp(-closest*.18)*step(0.,travel);
    orange+=pulse*1.5; white+=pulse*.22;
  }
  float mouse=exp(-length(p-u_pointer)*.012); green+=mouse*.09;
@@ -48,11 +47,17 @@ void main(){
  gl_FragColor=vec4(col,1.);
 }`;
 
+// Seconds in one loop, then when each pulse leaves the orb and each result starts typing.
+const LOOP = 16;
+const PULSE = [0.6, 4.2];
+const TYPE = [1.8, 5.4];
+
 export function startHero(scene: HTMLElement): () => void {
   const canvas = scene.querySelector("canvas")!;
   const source = scene.querySelector<HTMLElement>("[data-source]")!;
-  const nodes = Array.from(scene.querySelectorAll<HTMLElement>("[data-node]"));
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const cards = Array.from(scene.querySelectorAll<HTMLElement>("[data-card]"));
+  const results = Array.from(scene.querySelectorAll<HTMLElement>("[data-result]"));
+  const stacked = window.matchMedia("(max-width: 899px)");
   const gl = canvas.getContext("webgl", {
     alpha: false,
     antialias: false,
@@ -100,6 +105,7 @@ export function startHero(scene: HTMLElement): () => void {
     controls = uniform("u_control[0]"),
     time = uniform("u_time"),
     pointer = uniform("u_pointer"),
+    travel = uniform("u_travel"),
     mobileUniform = uniform("u_mobile");
   let visible = true,
     lost = false,
@@ -109,7 +115,8 @@ export function startHero(scene: HTMLElement): () => void {
     height = 1,
     mouseX = -9999,
     mouseY = -9999;
-  let clock = 0,
+  // Starts on the finished state the page already shows, so nothing jumps when WebGL arrives.
+  let clock = 14,
     last = 0;
   const layout = () => {
     const rect = scene.getBoundingClientRect();
@@ -120,51 +127,60 @@ export function startHero(scene: HTMLElement): () => void {
     height = canvas.height;
     gl.viewport(0, 0, width, height);
     gl.uniform2f(size, width, height);
-    const point = (r: DOMRect) => [
-      ((r.left + r.width / 2 - rect.left) / rect.width) * width,
-      ((r.top + r.height / 2 - rect.top) / rect.height) * height,
+    const point = (x: number, y: number) => [
+      ((x - rect.left) / rect.width) * width,
+      ((y - rect.top) / rect.height) * height,
     ];
-    const a = point(source.getBoundingClientRect());
-    const targets = nodes.map((node) =>
-      point(node.querySelector(".hero__logo")!.getBoundingClientRect()),
-    );
-    const mobile = rect.width < 700;
+    const orb = source.getBoundingClientRect();
+    const a = point(orb.left + orb.width / 2, orb.top + orb.height / 2);
+    const mobile = stacked.matches;
+    // Stacked: each beam runs down its own side of the column. Wide: both end on the left edges.
+    const targets = cards.map((card, i) => {
+      const r = card.getBoundingClientRect();
+      return point(mobile && i ? r.right - 3 : r.left + 3, r.top + r.height / 2);
+    });
     gl.uniform2f(origin, a[0], a[1]);
     gl.uniform1f(mobileUniform, mobile ? 1 : 0);
     gl.uniform2fv(ends, new Float32Array(targets.flat()));
     gl.uniform2fv(
       controls,
       new Float32Array(
-        targets.flatMap((b) =>
-          mobile ? [a[0], b[1] - (b[1] - a[1]) * 0.35] : [b[0] - (b[0] - a[0]) * 0.42, a[1]],
+        targets.flatMap((b, i) =>
+          mobile ? [b[0] + (i ? 7 : -7), a[1]] : [b[0] - (b[0] - a[0]) * 0.42, a[1]],
         ),
       ),
     );
   };
-  const captions = (seconds: number, reduced: boolean) =>
-    nodes.forEach((node, i) => {
-      const rule = node.querySelector<HTMLElement>("[data-rule]")!;
-      const text = rule.dataset.fullRule || "";
-      const phase = (((seconds - i * 2.1) % 8.4) + 8.4) % 8.4;
-      const active = !reduced && phase >= 1.6 && phase < 3.5;
-      node.classList.toggle("is-active", active);
-      rule.textContent = reduced
-        ? text
-        : active
-          ? text.slice(0, Math.max(1, Math.floor((phase - 1.6) * 35)))
-          : "";
-    });
+  const type = (result: HTMLElement, count: number) => {
+    const text = result.dataset.result!;
+    const [typed, rest] = result.children;
+    typed.textContent = text.slice(0, count);
+    rest.textContent = text.slice(count);
+  };
+  // The finished state, as React renders it.
+  const finish = () => {
+    scene.classList.remove("is-ready", "is-animating");
+    results.forEach((result) => type(result, Infinity));
+  };
   const draw = () => {
     if (disposed || lost) return;
+    const t = clock % LOOP;
+    const resting = t >= 15.2;
+    const pulse = PULSE.map((start) => (t >= start && t <= start + 1.4 ? (t - start) / 1.4 : -1));
     gl.uniform1f(time, clock);
+    gl.uniform2f(travel, pulse[0], pulse[1]);
     gl.uniform2f(pointer, mouseX, mouseY);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    captions(clock, media.matches);
-    scene.classList.add("is-ready");
+    results.forEach((result, i) => type(result, Math.max(0, Math.floor((t - TYPE[i]) * 130))));
+    scene.classList.add("is-ready", "is-animating");
+    scene.classList.toggle("is-resting", resting);
+    scene.classList.toggle("is-picked", !resting && t >= 8.2);
+    scene.classList.toggle("is-used", !resting && t >= 9.4);
+    scene.classList.toggle("is-verdict", !resting && t >= 10.4);
   };
   const tick = (now: number) => {
     raf = 0;
-    if (disposed || lost || !visible || document.hidden || media.matches) return;
+    if (disposed || lost || !visible || document.hidden) return;
     if (last) clock += Math.min((now - last) / 1000, 0.1);
     last = now;
     draw();
@@ -174,10 +190,7 @@ export function startHero(scene: HTMLElement): () => void {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     last = 0;
-    if (!lost && !disposed) {
-      if (media.matches) draw();
-      else if (visible && !document.hidden) raf = requestAnimationFrame(tick);
-    }
+    if (!lost && !disposed && visible && !document.hidden) raf = requestAnimationFrame(tick);
   };
   const resize = () => {
     if (!lost) {
@@ -197,10 +210,9 @@ export function startHero(scene: HTMLElement): () => void {
   const contextLost = (e: Event) => {
     e.preventDefault();
     lost = true;
-    scene.classList.remove("is-ready");
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
-    captions(clock, true);
+    finish();
   };
   const contextRestored = () => {
     // Recreate all GL resources by restarting the controller.
@@ -215,8 +227,7 @@ export function startHero(scene: HTMLElement): () => void {
   });
   observer.observe(scene);
   const ro = new ResizeObserver(resize);
-  ro.observe(scene);
-  media.addEventListener("change", sync);
+  [scene, ...cards].forEach((element) => ro.observe(element));
   document.addEventListener("visibilitychange", sync);
   scene.addEventListener("pointermove", move);
   scene.addEventListener("pointerleave", leave);
@@ -230,7 +241,6 @@ export function startHero(scene: HTMLElement): () => void {
     if (raf) cancelAnimationFrame(raf);
     observer.disconnect();
     ro.disconnect();
-    media.removeEventListener("change", sync);
     document.removeEventListener("visibilitychange", sync);
     scene.removeEventListener("pointermove", move);
     scene.removeEventListener("pointerleave", leave);
@@ -240,7 +250,7 @@ export function startHero(scene: HTMLElement): () => void {
     gl.deleteProgram(program);
     gl.deleteShader(vs);
     gl.deleteShader(fs);
-    scene.classList.remove("is-ready");
+    finish();
   };
   return () => {
     cleanupRestart?.();

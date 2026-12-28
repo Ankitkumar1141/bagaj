@@ -2,13 +2,30 @@
 
 Source for the builder. Language: English only (the live site has no other language). Page lives at `https://bagaj.io/` for every visitor. Signed-in users see the same page with one « Open my skills » action (to `/skills`) wherever it offers sign-in or sign-up; only a return with `?next=` skips it. MCP URL everywhere: `https://bagaj.io/mcp`.
 
+**Status:** online since 28 December 2026. This text carries the promise of `IDEA.md`, decision 32: skills that work, with the proof.
+
 Copy rules applied: no catalogue counts, no testimonials or metrics, no reassurance qualifiers, no "example" labels. Strings in `code` are exact. Lines marked **[BUILDER TEST]** must be run by the builder against the live Worker before shipping; if one fails, fix the text and tell copywriter.
+
+## Sentences that wait for a feature
+
+A marker such as **[NEEDS TESTS]** ends every line whose feature was not live on 28 December 2026. The marker never goes on screen, and the line is not on the page. Publish it with its feature, then remove the marker here. The README and plugin lines that wait are in [section 7](#7-readme-and-plugin-lines-that-wait).
+
+| Marker | Card | What it delivers |
+|---|---|---|
+| NEEDS TESTS | t_fb61d7a9 | A correction saved as a test |
+| NEEDS SHARE | t_470e8cd5 | Sharing by link |
+| NEEDS CONTEXT | t_d34110c1 | A skill active only for one AI or one project |
+
+**What the page may say about a skill.** « Works » is the promise, and the check is what stands behind it. Never write that a skill is proven, guaranteed, certified or tested by Bagaj. Say what happened: the user compared two results and chose.
 
 ---
 
-## 0. Nav
+## 0. Page title and description
 
-`Bagaj .` · How it works · Install · Sign in · **Create account** (button)
+- `<title>` and `og:title`: `Bagaj · Skills that work, with the proof.`
+- `description` and `og:description`: `A skill tells your AI how you want a task done. Compare the result with and without it, then keep the skills that help.`
+
+Nav: `Bagaj .` · How it works · Install · Pricing · Sign in · **Create account** (button)
 
 Footer: Privacy · Terms · Support (already live).
 
@@ -16,17 +33,21 @@ Footer: Privacy · Terms · Support (already live).
 
 ## 1. Hero
 
-**Title:** Your voice, in every AI you use.
+**Title:** Skills that work, with the proof.
+Emphasis (`<em>`) on « with the proof ».
 
 **Sub (two sentences):**
-Your AI writes like you, not like an AI. Your style travels with you from one tool to the next.
+A skill tells your AI how you want a task done. Bagaj has your AI do the task without it, then with it, and you pick the better result.
 
 **Compatibility line:** Works with Claude, ChatGPT, Codex and Gemini.
 
 **Primary button:** Create your account → `/` sign-up form
 **Secondary link:** Install in your AI ↓ (anchor `#install`)
 
-**Visual:** the real diff view from the app (`DiffView`), a `my-voice` skill at version 2 with one rule added. Capture it from a real run, do not draw it.
+**Visual:** one real check on a fictional account (a customer message sorted for a ceramics studio, `web/src/landing/check.ts`): result A, result B, the user's choice, then what the skill's page shows. The texts are the transcript of a real run, never written for the page.
+Labels: `one customer message` · `Result A` · `Result B` · `You picked A` · `A used the skill` · `order-problem` · `v1` · `Helps · 1 check`.
+
+**Sharing image (`public/og.png`) and `docs/img/hero.png`:** eyebrow `AGENT SKILLS · REMOTE MCP`, then the title and the sub above.
 
 ---
 
@@ -34,19 +55,37 @@ Your AI writes like you, not like an AI. Your style travels with you from one to
 
 Section title: How it works
 
-Three screens, one visual each.
+Three screens, one visual each. Connecting is covered by Install.
 
-### 2.1 Connect your AI
-One link, once. Your AI asks Bagaj for your voice every time it writes for you.
-*Visual:* the Bagaj connector in the Claude connector list, then the consent page ("Approve").
+### 2.1 Show your AI how you do it
+Explain a task once, or send a few examples. Your AI writes the skill and saves it in Bagaj.
+*Visual:* the current real run (three texts, then `my-voice` v1). The voice stays here, as one example.
 
-### 2.2 Share three texts
-Send three things you wrote yourself. Your AI turns them into a `my-voice` skill and saves it in Bagaj.
-*Visual:* the chat message "Here are 3 texts I wrote. Build my voice skill in Bagaj." and the saved skill in `/skills/my-voice`.
+### 2.2 Check that it helps
+Your AI does a real task without the skill, then with it. You choose between A and B before you know which is which.
+*Visual:* the exchange of the hero check, from the request to the choice.
 
-### 2.3 Correct it once, it stays corrected
-When you fix a draft, your AI updates the skill and shows you the diff. Every version is kept, so you can go back.
-*Visual:* a real diff block with the version number and the link to the skill (this is the exact format `save_skill` returns). Below it, the History tab.
+### 2.3 Correct it once, it stays in the skill
+When you correct a result, your AI updates the skill and shows you the diff. Every version is kept, so you can go back.
+Extra sentence: The correction can also become a test that your AI replays on the next version. **[NEEDS TESTS]**
+*Visual:* the current real diff block and the History tab.
+
+---
+
+## 2b. The proof
+
+Placed between How it works and Install. Kickers: 01 How it works, 02 Proof, 03 Install, 04 Yours, 05 Pricing.
+
+Section title: If a skill doesn't help, you'll see it.
+
+One sentence: Each skill's page shows what you chose, on which version and with which AI.
+
+**Visual:** a real skill page with its checks. The four states, in the words of the app: `Helps` · `No difference` · `Worse` · `Not checked`.
+
+Three short lines under the visual:
+- One check covers one task, so the page shows how many you did.
+- Change the skill and it goes back to « Not checked ». Older results stay visible.
+- Your AI does both versions, on your own plan. Bagaj keeps your choice, never the two results.
 
 ---
 
@@ -57,8 +96,21 @@ Intro line: Pick your tool, copy, paste.
 
 **Behaviour for the builder (Zacaria's request):** a row of tool buttons, each with its logo and name (Claude, Claude Code, Codex, ChatGPT, Gemini CLI, GitHub Copilot). The selected tool shows its sentence and one **Copy** button. Copy puts the code block below on the clipboard; the button reads `Copy`, then `Copied` for two seconds. Steps that happen in a screen (Claude app, ChatGPT) are copyable text too, so every tool has the same gesture.
 
+### First message to send
+
 After the install block, one shared line under all of them:
-Then send your AI: `Here are 3 texts I wrote. Build my voice skill in Bagaj.` and paste your texts. **[Copy]**
+Then send your AI: `Ask me how I do a task I often give you, then save it as a skill in Bagaj.` and answer its questions. **[Copy]**
+
+Second line, for the voice: To make it write like you, send `Here are 3 texts I wrote. Build my voice skill in Bagaj.` and paste your texts. **[Copy]**
+
+Third line: Once the skill is saved, open a new conversation and send `Check one of my Bagaj skills with me. Ask me for a real task, do it without the skill, then with it, and let me choose.` **[Copy]**
+The new conversation matters: a skill already loaded would spoil the « without » result.
+
+_Builder result, 28 Dec 2026: the three messages ran to the end in Claude Code (`claude -p`, Sonnet 5.6) on a local copy of the live code: a skill saved after one round of questions, a voice skill saved from three texts, a check recorded after the choice. Not run in the Claude app, ChatGPT, Gemini or Copilot._
+
+**Setup prompt (`setupPrompt` in `install.ts`):** Bagaj is presented as the server « that keeps my skills: how I want each task done ». Last line: `Once Bagaj is connected, ask me how I do a task I often give you and save it as a skill in Bagaj.`
+
+**ChatGPT plans:** recording a check writes to Bagaj, so the sentence of 3.4 names checks next to skills. It is the same text in `install.ts`; `tests/landing.test.ts` compares them.
 
 ### 3.1 Claude (app, web, desktop, mobile)
 
@@ -110,7 +162,7 @@ _Builder result, 2 Dec 2026 (codex-cli 0.167.0): `codex mcp add` starts the OAut
 
 ### 3.4 ChatGPT
 
-**Sentence:** Add Bagaj as a plugin in ChatGPT on the web. Business, Enterprise and Edu workspaces can save skills; other plans can read them.
+**Sentence:** Add Bagaj as a plugin in ChatGPT on the web. Business, Enterprise and Edu workspaces can save skills and checks; other plans can read your skills.
 
 **Copy block:**
 ```
@@ -164,13 +216,25 @@ _Builder result, 2 Dec 2026 (Copilot CLI 1.0.119): the command writes `~/.copilo
 
 Section title: Your skills stay readable
 
-One sentence: Your voice is a plain `SKILL.md` file in the open Agent Skills format. Read it, edit it, delete it, from your AI or from bagaj.io.
+One sentence: Each skill is a plain `SKILL.md` file in the open Agent Skills format. Read it, edit it or delete it on bagaj.io.
 
 Second line (settings, real options): Choose whether your AI saves changes right away or asks first. Choose whether it may quote short passages from your texts.
+
+Third line: Take them all out as a ZIP whenever you want.
+
+Fourth line: Already have skills? Bring them in from a ZIP, a folder or a public GitHub repository.
 
 **Visual:** the `/settings` page, two toggles.
 
 Footer link row: Privacy · Terms · Support.
+
+### Optional lines
+
+Add one only where the layout has room. Each is complete on its own.
+
+- Claude loads the right skill by itself. (Live, not used on the page: no room.)
+- Send a skill with a link. The other person reads it and adds their own copy. **[NEEDS SHARE]**
+- Keep a skill for one AI or one project. It stays out of the way everywhere else. **[NEEDS CONTEXT]**
 
 ---
 
@@ -178,36 +242,67 @@ Footer link row: Privacy · Terms · Support.
 
 Section title: Free for you. Let's talk for your business.
 
-Two cards, side by side on desktop, stacked on mobile.
-
 **Personal**: Free
-Your own skills, your own writing, in every AI you use.
+Your own skills, in every AI you connect.
+25 skills · 150,000 characters
 Button: Create your account
+
+**Plus**: €4 /month
+100 skills · 1,000,000 characters
+Button: Coming soon (the code switches it to Upgrade)
 
 **Business**: Let's talk
 Bagaj for your team or your clients. We set it up with you.
-Button: Talk to us → `mailto:z@havesomecode.io`
+Button: Talk to us → `mailto:z@havesomecode.io?subject=Bagaj%20for%20business`
 
 Line under the cards: Free and unlimited on your own server. → `docs/self-host.md` on GitHub.
 
-Link under it: Terms → `/terms`.
+Note: Only the current version of each skill counts. Version history is free. Link: Terms → `/terms`.
 
 ---
 
 ## 5. Closing band
 
-**Title:** Your words, wherever you work.
+**Kicker:** BAGAJ / YOUR SKILLS
+**Title:** Keep the skills that help.
 **Button:** Create your account
 **Link:** Install in your AI
 
 ---
 
+## 6. In the app
+
+- Skills, empty state, title: `No skills yet.`
+- Skills, empty state, text: `Connect Bagaj to your AI, then ask it to save how you do a task. Your writing voice is a good first one.`
+- Connect page, eyebrow: `Take your skills with you`
+
+---
+
+## 7. README and plugin lines that wait
+
+**README, under « Every change is a version you can read » [NEEDS TESTS]:** A correction can also become a test: the situation and the result you expect. Your AI replays the tests on a later version, and the skill's page shows which ones pass.
+
+**README, under « Skills that stay short » [NEEDS TESTS]:** A skill supplied with Bagaj does the same work at each correction, and asks before it removes or merges anything.
+
+**README, new section « Share a skill with a link » [NEEDS SHARE]:** Pick the skills and send the link. The other person reads them and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
+
+**README, new section « Use a skill only where it applies » [NEEDS CONTEXT]:** Tie a skill to one AI or one project, and it is not offered elsewhere. Without a context, it stays available everywhere.
+
+**ChatGPT plugin, the check.** It works in Claude Code and Codex and has not been run in ChatGPT, so `plugin/plugin.json` does not mention it. Once a check has run to the end there, on a plan that can save:
+
+- `shortDescription`: `Skills you can check yourself` · fr-FR `subtitle`: `Des skills que vous vérifiez`
+- `longDescription`, before « Every change is a new version »: To know whether a skill helps, ChatGPT does a real task without it, then with it. You choose between A and B before you know which is which. Bagaj keeps your choice, the version of the skill, the AI and the date, never the two results. A skill that makes no difference is shown that way.
+- fr-FR `description`, same place: Pour savoir si un skill est utile, ChatGPT fait une vraie tâche sans lui, puis avec lui. Vous choisissez entre A et B avant de savoir lequel est lequel. Bagaj garde votre choix, la version du skill, l'IA et la date, jamais les deux résultats. Un skill qui ne change rien est affiché comme tel.
+- `capabilities`: add `Check a skill with and without it`
+- `defaultPrompt`: `Check one of my Bagaj skills with me, on a real task.` replaces « What skills do I have in Bagaj? »
+- `release_notes`: add `Check a skill on a real task, with and without it.`
+- Review case, in place of « Read an earlier version » (the package needs exactly five): description `Check a skill on a real task`; prompt `Check my-voice with me. The task: a two-sentence email telling a client the delivery moves to Thursday.`; tools_triggered `skill_check`; expected_behavior `Writes the email without reading my-voice, then with it. Shows both as A and B without saying which used the skill, and waits for the user's choice. Records the choice.`
+
+---
+
 ## Notes for the builder
 
-- Pricing (4b) goes between "What stays yours" and the closing band; no new nav item. The definitions of personal and business use live only in `/terms`.
-- Keep each screen to its title, one sentence and one visual. No paragraphs added.
+- Keep each screen to its title, its sentence and one visual. No paragraphs added.
 - All visuals are real captures of the app. If a capture is missing, ask copywriter for a text-only fallback; do not mock UI.
-- Replace the `Connect` page's Gemini line (`backpack` server name) with `bagaj` so the page and the landing give the same command.
-- Mobile 390 px: tool buttons become a horizontally scrollable row, the code block wraps, the Copy button stays under the block full width.
+- Mobile 390 px: tool buttons wrap onto several lines, the code block wraps, the Copy button stays under the block full width.
 - Desktop (1280) and mobile (390) screenshots of the live page go on the builder card.
-- Facts checked against `IDEA.md` decisions 1 to 12 and `docs/ARCHITECTURE.md` on 2 December 2026. Commands in section 3 are not yet run: that is the builder's test list.

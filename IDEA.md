@@ -60,7 +60,7 @@ Stack is Node / React
 
 ## Decisions (28 December 2026)
 
-32. **New promise: skills that work, with the proof.** It replaces « your voice, in every AI you use ». The voice stays as one example among others. The proof is claimed in public only once a user can run it (decision 35).
+32. **New promise: skills that work, with the proof.** It replaces « your voice, in every AI you use ». The voice stays as one example among others. The proof is claimed in public only once a user can run it (decision 35). Live on bagaj.io since 28 December 2026.
 33. **Skills load natively through the MCP Skills extension**, next to the existing tools, which stay for the AIs that do not support it. [Claude's requirements](https://claude.com/docs/connectors/building/skills).
 34. **Import and export.** Bring existing skills in at once, take all of them out at any time. Agent's choice: import from a ZIP, a folder or a public GitHub repository; export as a ZIP of `<name>/SKILL.md`. Bagaj still stores one text per skill: files next to a `SKILL.md` (scripts, templates) are listed as not imported, never dropped silently. Live since 28 December 2026.
 35. **Proof of usefulness: the same task with and without the skill.** The user's AI does both, Bagaj runs no model (decision 1). Agent's choice: the version without comes first, before the AI reads the skill; the user then picks between A and B without being told which is which; Bagaj keeps the verdict, the skill version, the AI and the date, never the two texts. A skill that does not help is shown as such. Live since 28 December 2026. Agent's choices: the page shows the current version's majority result with its number of checks, and an answer cannot be changed once the user knows which text used the skill.

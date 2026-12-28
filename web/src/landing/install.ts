@@ -41,7 +41,7 @@ export const installTools = (origin = "https://bagaj.io"): InstallTool[] => [
     name: "ChatGPT",
     logo: "openai",
     sentence:
-      "Add Bagaj as a plugin in ChatGPT on the web. Business, Enterprise and Edu workspaces can save skills; other plans can read them.",
+      "Add Bagaj as a plugin in ChatGPT on the web. Business, Enterprise and Edu workspaces can save skills and checks; other plans can read your skills.",
     copy: `Name: Bagaj\nMCP server URL: ${origin}/mcp\nAuthentication: OAuth`,
     steps: [
       "chatgpt.com → Plugins → + → Add custom MCP server.",
@@ -70,7 +70,7 @@ export const installTools = (origin = "https://bagaj.io"): InstallTool[] => [
 const line = (text: string) => text.replaceAll("`", "");
 export const setupPrompt = (origin = "https://bagaj.io") =>
   [
-    `Set up Bagaj for me. Bagaj is a remote MCP server (${origin}/mcp, OAuth sign-in) that keeps my writing-voice skills.`,
+    `Set up Bagaj for me. Bagaj is a remote MCP server (${origin}/mcp, OAuth sign-in) that keeps my skills: how I want each task done.`,
     "",
     "If you can run commands on my computer, add it yourself with the command for your tool, then help me sign in:",
     ...installTools(origin)
@@ -82,5 +82,5 @@ export const setupPrompt = (origin = "https://bagaj.io") =>
       .filter((t) => t.steps)
       .map((t) => `- ${t.name}: ${t.copy.replaceAll("\n", ", ")}. ${t.steps!.join(" ")}`),
     "",
-    "Once Bagaj is connected, ask me for 3 texts I wrote and build my voice skill in Bagaj.",
+    "Once Bagaj is connected, ask me how I do a task I often give you and save it as a skill in Bagaj.",
   ].join("\n");

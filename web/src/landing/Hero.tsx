@@ -1,21 +1,13 @@
 import { useEffect, useRef } from "react";
-import claude from "./logos/claude-color.svg";
-import openai from "./logos/openai.svg";
-import codex from "./logos/codex-color.svg";
-import gemini from "./logos/gemini-color.svg";
-import { skillV2 } from "./run";
+import { checked, choice, resultA, resultB } from "./check";
 import "./hero.css";
 
-const destinations = [
-  { name: "Claude", logo: claude },
-  { name: "ChatGPT", logo: openai },
-  { name: "Codex", logo: codex },
-  { name: "Gemini", logo: gemini },
+// Blank lines are dropped so the first lines fit a card; the words stay verbatim.
+const results = [
+  { name: "A", text: resultA },
+  { name: "B", text: resultB.replace(/\n+/g, "\n") },
 ];
-const rules = skillV2
-  .split("\n")
-  .filter((line) => line.startsWith("- "))
-  .map((line) => line.slice(2));
+const verdict = `${checked.status} · ${checked.checks} check`;
 
 export function Hero({ action, onAction }: { action: string; onAction: () => void }) {
   const scene = useRef<HTMLDivElement>(null);
@@ -54,11 +46,11 @@ export function Hero({ action, onAction }: { action: string; onAction: () => voi
             <span /> MCP · https://bagaj.io/mcp
           </div>
           <h1>
-            Your voice, in <em>every AI</em> you use.
+            Skills that work, <em>with the proof.</em>
           </h1>
           <p className="hero__sub">
-            Your AI writes like you, not like an AI. Your style travels with you from one tool to
-            the next.
+            A skill tells your AI how you want a task done. Bagaj has your AI do the task without
+            it, then with it, and you pick the better result.
           </p>
           <div className="hero__actions">
             <button type="button" onClick={onAction}>
@@ -71,29 +63,44 @@ export function Hero({ action, onAction }: { action: string; onAction: () => voi
         <div className="hero__scene" ref={scene}>
           <div className="hero__fallback" aria-hidden="true" />
           <canvas className="hero__canvas" aria-hidden="true" />
-          <div className="hero__source" data-source>
+          <p className="hero__sr">
+            one customer message. Result A: {resultA} Result B: {resultB} You picked {choice}.{" "}
+            {choice} used the skill. {checked.skill} v{checked.version} {verdict}
+          </p>
+          <div className="hero__source" data-source aria-hidden="true">
             <span className="hero__source-dot" />
-            <span className="hero__source-label">my-voice · SKILL.md · v2</span>
+            <span className="hero__source-label">one customer message</span>
           </div>
-          <div className="hero__nodes">
-            {destinations.map((destination, i) => (
-              <div className="hero__node" data-node key={destination.name}>
-                <div className="hero__node-head">
-                  <span className="hero__logo">
-                    <img
-                      src={destination.logo}
-                      alt=""
-                      className={destination.name === "ChatGPT" ? "hero__logo--invert" : ""}
-                    />
-                  </span>
-                  <span>{destination.name}</span>
-                  <span className="hero__node-index">0{i + 1}</span>
+          <div className="hero__cards" aria-hidden="true">
+            {results.map(({ name, text }) => (
+              <div
+                className="hero__card"
+                data-card
+                data-picked={name === choice || undefined}
+                key={name}
+              >
+                <div className="hero__card-head">
+                  <span>Result {name}</span>
+                  {name === choice && (
+                    <span className="hero__picked" data-step="picked">
+                      You picked {choice}
+                    </span>
+                  )}
                 </div>
-                <span className="hero__rule" data-rule data-full-rule={rules[i]}>
-                  {rules[i]}
-                </span>
+                <p className="hero__result" data-result={text}>
+                  <span>{text}</span>
+                  <span className="hero__rest" />
+                </p>
               </div>
             ))}
+            <div className="hero__verdict" data-step="used">
+              <div>{choice} used the skill</div>
+              <div className="hero__skill" data-step="verdict">
+                <strong>{checked.skill}</strong>
+                <span>v{checked.version}</span>
+                <span>{verdict}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
