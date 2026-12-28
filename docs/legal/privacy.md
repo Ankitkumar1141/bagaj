@@ -11,6 +11,7 @@ Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, suc
 - **Your skills.** Each skill is a Markdown file, with its version history.
 - **The state of a skill**, for the skills that keep one. It is a short text that says where things stand, for example what is planned and what you decided. Your AI agent updates it as you work together, and you can read, edit or clear it on the skill's page. We keep the current text and the one before it, so that you can go back.
 - **The image of a skill**, if you add one. Your browser crops it to a small square and encodes it again before sending it, which removes the details a photo carries, such as where it was taken. We receive only that small image, never the original file. Only you can see it, when signed in to Bagaj, and it is not sent to your AI.
+- **The skills you import.** Your browser opens the ZIP or the folder you choose and sends us only the text of each `SKILL.md`. The other files are never sent to us.
 - **Your settings**, for example whether skill updates apply automatically and whether verbatim excerpts are allowed. We also keep how often your AI offers to clean up your skills, the date of its last offer and the date of your last clean-up.
 - **Sign-in sessions.** For each session we record the IP address and the browser user agent it was opened from. We use them to keep you signed in and to protect your account.
 - **Connected AI apps.** For each app you connect to Bagaj (Claude, ChatGPT or another), we keep the app name, the date it was connected and the date it was last used. We also keep the access tokens that let the app reach your skills, stored in hashed form.
@@ -52,6 +53,7 @@ When your agent loads a skill, the skill and its state are sent to the AI provid
 - **Cloudflare** hosts Bagaj and processes the requests made to it, including the request logs it keeps, the visit counts, the usage events and the failure reports.
 - **Google**, if you use "Continue with Google". Google tells us your name, email address and profile picture, and learns that you sign in to Bagaj. Google's privacy policy applies to what it does with that.
 - **Stripe Payments Europe, Limited** (Ireland), if you subscribe to Plus. We send it your email address. It collects your card details and billing information, processes the payment and tells us whether it went through. For the payment data it keeps for its own purposes, such as fraud prevention and accounting, Stripe's own privacy policy applies (stripe.com/privacy).
+- **GitHub**, if you import skills from a public repository. Your browser asks GitHub for the files directly, so GitHub sees your IP address and the repository you chose. We send it nothing about you.
 - **The AI provider you connect** receives the skills your agent loads, with their state.
 
 Nobody else receives it.
@@ -82,7 +84,7 @@ Under the GDPR you can:
 - have inaccurate data corrected (correction);
 - have your data deleted (deletion);
 - ask us to limit how we use your data while a request is examined (restriction);
-- receive your skills, their state, their image and your settings in a portable format (portability);
+- receive your skills, their state, their image and your settings in a portable format (portability). "Export all", on the Skills page, gives you the text of all your skills at once;
 - object to how we use your data (objection).
 
 You can also tell us what should happen to your data after your death.

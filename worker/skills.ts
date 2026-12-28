@@ -1,6 +1,6 @@
 import { createTwoFilesPatch } from "diff";
 import type { Env } from "./index";
-import { frontValue } from "./frontmatter";
+import { FRONT_MATTER, frontValue } from "./frontmatter";
 import { getUsage, planFor, PLANS, SETTINGS_PLAN_URL } from "./plans";
 
 export class DomainError extends Error {
@@ -8,6 +8,7 @@ export class DomainError extends Error {
     public status: number,
     public code: string,
     message: string,
+    public names?: string[],
   ) {
     super(message);
   }
@@ -38,12 +39,14 @@ interface Version {
 const patch = (name: string, old: string, content: string, a: number, b: number) =>
   createTwoFilesPatch(`${name}/SKILL.md`, `${name}/SKILL.md`, old, content, `v${a}`, `v${b}`);
 export function parseSkill(name: string, content: unknown) {
-  if (typeof content !== "string") return bad("Content must be text.");
+  // SQLite stops counting characters at NUL, which would bypass the plan limits.
+  if (typeof content !== "string" || /[\0\p{Surrogate}]/u.test(content))
+    return bad("Content must be text.");
   if (new TextEncoder().encode(content).length > 65536)
     throw new DomainError(413, "too_large", "Skill content exceeds 64 KB.");
   if (name.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
     return bad("Invalid skill name.");
-  const match = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const match = content.match(FRONT_MATTER);
   if (!match) return bad("Skill requires YAML front matter.");
   if (frontValue(match[1], "name") !== name)
     return bad("Front matter name must match the skill name.");

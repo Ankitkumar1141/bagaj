@@ -1134,6 +1134,265 @@ button.plan-link {
     padding-bottom: 76px;
   }
 }
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.heading-actions .button,
+.import-page .button {
+  min-height: 44px;
+}
+.empty .heading-actions {
+  justify-content: center;
+}
+.export-status {
+  margin: -20px 0 24px;
+  color: var(--paper-dim);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.export-status:empty {
+  margin: 0;
+}
+/* Import */
+.import-page {
+  overflow-wrap: anywhere;
+}
+.import-page .back {
+  min-height: 44px;
+  margin-bottom: 18px;
+}
+.import-page .hint {
+  color: var(--paper-dim);
+}
+.import-page h2[tabindex]:focus {
+  outline: none;
+}
+.import-source {
+  display: grid;
+  gap: 28px;
+  max-width: 640px;
+  padding: clamp(20px, 4vw, 32px);
+}
+.import-source .error,
+.import-source .hint {
+  margin: 0;
+}
+.import-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.import-overview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.import-overview h2 {
+  font-family: var(--mono);
+}
+.import-note {
+  border-left: 2px solid var(--tag);
+  padding-left: 14px;
+  margin-bottom: 24px;
+}
+.import-groups {
+  display: grid;
+  gap: 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.import-groups section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.import-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-row {
+  min-width: 0;
+  padding: 16px 20px;
+}
+.skill-card.import-row:hover {
+  border-color: var(--line);
+  transform: none;
+}
+.import-row fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.import-row legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.import-pick,
+.import-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.import-pick > span,
+.import-option > span {
+  min-width: 0;
+}
+.import-pick strong,
+.import-option small {
+  display: block;
+}
+/* Three lines; the whole description is under "Read the text". */
+.import-pick strong + span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.import-option small {
+  color: var(--paper-dim);
+  font-size: 0.8rem;
+}
+.import-page input[type="checkbox"],
+.import-page input[type="radio"],
+.import-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--forest-bright);
+}
+.import-rename {
+  max-width: 420px;
+  margin: 4px 0 8px 34px;
+}
+.import-rename .input {
+  min-height: 44px;
+  font-family: var(--mono);
+}
+.import-rename .input[aria-invalid="true"] {
+  border-color: var(--removed);
+}
+.import-rename p,
+.import-mark {
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+.import-secret {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0 4px;
+  color: var(--removed);
+  font-size: 0.88rem;
+}
+.import-secret svg {
+  flex: none;
+  margin-top: 3px;
+}
+.import-fold summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  color: var(--paper-dim);
+  font-size: 0.85rem;
+}
+.import-fold ul {
+  margin: 10px 0;
+  padding-left: 20px;
+  list-style: disc;
+  font-size: 0.82rem;
+  line-height: 1.8;
+}
+.import-scroll {
+  max-height: min(360px, 50vh);
+  overflow: auto;
+}
+.import-diff-loading {
+  display: grid;
+  gap: 14px;
+  min-height: 120px;
+  align-content: center;
+}
+.import-identical {
+  margin-top: 36px;
+}
+.import-identical h2 {
+  display: inline;
+  color: var(--paper);
+}
+.import-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 24px;
+  padding: 14px 0;
+  background: var(--ink);
+  border-top: 1px solid var(--line-strong);
+  font-size: 0.88rem;
+}
+.import-failure .error {
+  max-height: 30vh;
+  overflow: auto;
+  margin: 0 0 10px;
+}
+html:has(.import-bar) {
+  scroll-padding-bottom: 110px;
+}
+.import-done {
+  padding: clamp(20px, 4vw, 32px);
+}
+.import-done h2 {
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 400;
+}
+.import-done ul {
+  margin: 18px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.import-done li a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--forest-bright);
+  text-decoration: underline;
+}
+/* Narrower screens: the feedback button sometimes stretches into a pill, so the bar keeps its row free. */
+@media (max-width: 960px) {
+  .import-bar {
+    padding-bottom: 72px;
+  }
+  html:has(.import-bar) {
+    scroll-padding-bottom: 180px;
+  }
+}
+@media (max-width: 700px) {
+  .import-failure .error {
+    max-height: 16vh;
+  }
+  .import-source {
+    padding: 16px;
+  }
+}
 /* Install picker shared by the app and landing. */
 .install-tabs {
   display: flex;

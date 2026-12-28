@@ -4,6 +4,7 @@ import {
   skillEntry,
 } from "@modelcontextprotocol/server/ext/skills";
 import { countMcpCall, track } from "./analytics";
+import { FRONT_MATTER } from "./frontmatter";
 import type { Env } from "./index";
 import { DomainError, getSkill, hasState, listNativeSkills } from "./skills";
 
@@ -24,7 +25,7 @@ export function nativeSkills(env: Env, userId: string, tool: string) {
       if (!SkillCatalogError.isInstance(error)) throw error;
       // Bagaj accepts front matter that YAML refuses (`description: Use when: writing`); Claude would drop the skill.
       text = text.replace(
-        /^---\s*\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,
+        FRONT_MATTER,
         () => `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n---\n`,
       );
       entry = await skillEntry(skill.name, { "SKILL.md": text });

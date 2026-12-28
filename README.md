@@ -45,7 +45,7 @@ Correct your AI once (« sign my client emails Maya · Atelier Terre ») and it 
 
 ### One URL for every AI
 
-Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI.
+Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI: import the ones you already have from a ZIP, a folder or a public GitHub repository, and export all of them as a ZIP whenever you want.
 
 <img src="docs/img/feature-connect.png" alt="Connect page with the connector URL https://bagaj.io/mcp and the setup prompt" width="100%">
 

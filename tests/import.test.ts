@@ -1,0 +1,480 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { writeZip, readZip } from "../worker/zip";
+import { withName } from "../worker/frontmatter";
+import { parseSkill } from "../worker/skills";
+import { fixture } from "./helpers";
+import { saveSkill } from "../worker/skills";
+import { importSkills } from "../worker/import";
+import { readFolder, readZipFile, readGitHub, findSecrets } from "../web/src/lib/import";
+import { deflateRawSync } from "node:zlib";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createTwoFilesPatch } from "diff";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DiffView } from "../web/src/components/DiffView";
+
+test("exported ZIP passes system unzip", async (t) => {
+  const probe = spawnSync("unzip", ["-v"]);
+  if (probe.error) return t.skip("unzip is not installed");
+  const dir = mkdtempSync(join(tmpdir(), "bagaj-import-"));
+  try {
+    const file = join(dir, "export.zip");
+    writeFileSync(file, writeZip([{ path: "test/SKILL.md", text: content("test", "😀") }]));
+    assert.equal(spawnSync("unzip", ["-t", file]).status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("hostile archives reject invalid paths, truncation, encryption and inflated bombs", async () => {
+  for (const path of ["../x/SKILL.md", "/x/SKILL.md", "..\\\\x/SKILL.md"])
+    assert.throws(() => readZip(writeZip([{ path, text: "x" }])), /unsafe path/);
+  const zip = writeZip([{ path: "x/SKILL.md", text: "hi" }]);
+  assert.throws(() => readZip(zip.subarray(0, zip.length - 1)), /invalid|truncated/i);
+  const encrypted = zip.slice();
+  const central = new DataView(encrypted.buffer).getUint32(encrypted.length - 6, true);
+  new DataView(encrypted.buffer).setUint16(central + 8, 0x801, true);
+  await assert.rejects(readZip(encrypted)[0].read(65536), /encrypted/);
+  assert.throws(
+    () => readZip(writeZip(Array.from({ length: 5001 }, (_, i) => ({ path: `x/${i}`, text: "" })))),
+    /5,000/,
+  );
+  const body = deflateRawSync(Buffer.alloc(50 * 1024 * 1024));
+  const original = writeZip([{ path: "x/SKILL.md", text: "" }]),
+    view = new DataView(original.buffer),
+    oldCentral = view.getUint32(original.length - 6, true);
+  const bomb = new Uint8Array(original.length + body.length);
+  bomb.set(original.subarray(0, oldCentral));
+  bomb.set(body, oldCentral);
+  bomb.set(original.subarray(oldCentral), oldCentral + body.length);
+  const b = new DataView(bomb.buffer),
+    directory = oldCentral + body.length;
+  b.setUint16(8, 8, true);
+  b.setUint32(18, body.length, true);
+  b.setUint16(directory + 10, 8, true);
+  b.setUint32(directory + 20, body.length, true);
+  b.setUint32(bomb.length - 6, directory, true);
+  const found = await readZipFile(new Blob([bomb]));
+  assert.equal(found[0].problem, "Larger than 64 KB.");
+});
+
+const content = (name: string, body = "x") => `---\nname: ${name}\ndescription: test\n---\n${body}`;
+
+test("limits reject the whole batch and report the names that do not fit", async (t) => {
+  const f = await fixture(t),
+    cookie = await f.account("batch-limit@example.test");
+  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  for (let i = 0; i < 24; i++) await saveSkill(f.env, me.user.id, `s${i}`, content(`s${i}`), "web");
+  const skills = ["a", "b", "c"].map((name) => ({ name, content: content(name), version: 0 }));
+  const result = await f.call("/api/import", "POST", { skills }, cookie);
+  assert.equal(result.status, 409);
+  const refusal = (await result.json()) as any;
+  assert.deepEqual(refusal.names, ["b", "c"]);
+  assert.match(refusal.message, /^Nothing was imported\. .*These 2 skills do not fit: b, c\./);
+  assert.equal(
+    (await f.DB.prepare("SELECT COUNT(*) AS n FROM skills WHERE userId=?")
+      .bind(me.user.id)
+      .first<any>())!.n,
+    24,
+  );
+});
+
+test("500 skills exceeding one megabyte use multiple transactional chunks", async (t) => {
+  const f = await fixture(t, { SELF_HOSTED: "true" }),
+    cookie = await f.account("big@example.test");
+  const skills = Array.from({ length: 500 }, (_, i) => ({
+    name: `s${i}`,
+    content: content(`s${i}`, "x".repeat(2200)),
+    version: 0,
+  }));
+  const result = await f.call("/api/import", "POST", { skills }, cookie);
+  assert.equal(result.status, 200, await result.clone().text());
+  assert.deepEqual(await result.json(), { created: 500, updated: 0 });
+});
+
+test("concurrent account change never overwrites a skill", async (t) => {
+  const f = await fixture(t),
+    cookie = await f.account("race@example.test");
+  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const original = f.env.DB;
+  const batch = original.batch.bind(original);
+  let raced = false;
+  f.env.DB = {
+    prepare: original.prepare.bind(original),
+    batch: async (statements: D1PreparedStatement[]) => {
+      if (!raced) {
+        raced = true;
+        await saveSkill(
+          { ...f.env, DB: original },
+          me.user.id,
+          "race",
+          content("race", "concurrent"),
+          "web",
+        );
+      }
+      return batch(statements);
+    },
+  } as D1Database;
+  await assert.rejects(
+    importSkills(
+      f.env,
+      me.user.id,
+      [{ name: "race", content: content("race", "import"), version: 0 }],
+      undefined,
+    ),
+    (error: any) => error.status === 409,
+  );
+  const saved = await f.DB.prepare("SELECT content FROM skills WHERE userId=? AND name=?")
+    .bind(me.user.id, "race")
+    .first<any>();
+  assert.equal(saved.content, content("race", "concurrent"));
+});
+
+test("preview detects repeated names, account conflicts and invalid names", async (t) => {
+  const f = await fixture(t),
+    cookie = await f.account("preview@example.test");
+  const one = content("one", "saved");
+  await f.call("/api/skills/one", "PUT", { content: one }, cookie);
+  const texts = [
+    content("new"),
+    one,
+    content("one", "changed"),
+    content("other"),
+    content("other", "changed"),
+    "---\nname: Bad\ndescription: test\n---",
+    "---\ndescription: test\n---",
+  ];
+  const result = await f.call("/api/import/preview", "POST", { texts }, cookie);
+  const items = ((await result.json()) as any).items;
+  assert.deepEqual(
+    items.map((item: any) => item.status),
+    ["new", "identical", "conflict", "new", "conflict", "invalid", "invalid"],
+  );
+  assert.equal(items[2].version, null);
+  assert.equal(items[2].suggestion, "one-2");
+  assert.match(items[5].reason, /lowercase/);
+  assert.match(items[6].reason, /No name/);
+  const existing = (
+    (await (
+      await f.call("/api/import/preview", "POST", { texts: [content("one", "different")] }, cookie)
+    ).json()) as any
+  ).items[0];
+  assert.equal(existing.version, 1);
+});
+
+test("updates retain history and note and other accounts stay isolated", async (t) => {
+  const f = await fixture(t),
+    a = await f.account("first@example.test"),
+    b = await f.account("second@example.test");
+  await f.call("/api/skills/one", "PUT", { content: content("one", "first") }, a);
+  await f.call("/api/skills/one", "PUT", { content: content("one", "other user") }, b);
+  const changed = content("one", "updated");
+  const result = await f.call(
+    "/api/import",
+    "POST",
+    {
+      skills: [
+        { name: "one", content: changed, version: 1 },
+        { name: "two", content: withName(content("one"), "two"), version: 0 },
+      ],
+      note: "from archive",
+    },
+    a,
+  );
+  assert.deepEqual(await result.json(), { created: 1, updated: 1 });
+  const history = (
+    (await (await f.call("/api/skills/one/versions", "GET", undefined, a)).json()) as any
+  ).versions;
+  assert.equal(history[0].note, "from archive");
+  assert.equal(history.length, 2);
+  assert.equal(
+    ((await (await f.call("/api/skills/one", "GET", undefined, b)).json()) as any).skill.content,
+    content("one", "other user"),
+  );
+});
+
+test("character limits allow shrinking even when already over the limit", async (t) => {
+  const f = await fixture(t),
+    cookie = await f.account("chars-import@example.test");
+  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  await saveSkill(f.env, me.user.id, "a", content("a", "x"), "web");
+  await f.DB.prepare("UPDATE skills SET content=? WHERE userId=? AND name='a'")
+    .bind(content("a", "x".repeat(160000)), me.user.id)
+    .run();
+  const tooBig = await f.call(
+    "/api/import",
+    "POST",
+    { skills: [{ name: "b", content: content("b"), version: 0 }] },
+    cookie,
+  );
+  assert.equal(tooBig.status, 409);
+  assert.deepEqual(((await tooBig.json()) as any).names, ["b"]);
+  const shrink = await f.call(
+    "/api/import",
+    "POST",
+    { skills: [{ name: "a", content: content("a", "x".repeat(60000)), version: 1 }] },
+    cookie,
+  );
+  assert.equal(shrink.status, 200);
+});
+
+test("browser reader groups nested skills and reports secrets", async () => {
+  const zip = writeZip([
+    { path: "SKILL.md", text: "password: hunter22" },
+    { path: "readme.txt", text: "x" },
+    { path: "sub/SKILL.md", text: "api_key=abc12345" },
+    { path: "sub/a.txt", text: "x" },
+  ]);
+  const found = await readZipFile(new Blob([zip]));
+  assert.deepEqual(
+    found.map((f) => f.files),
+    [["readme.txt"], ["a.txt"]],
+  );
+  assert.deepEqual(
+    found.map((f) => f.secrets[0].kind),
+    ["password", "key"],
+  );
+});
+
+test("lines that look like a key or a password are flagged, placeholders are not", () => {
+  const flagged = {
+    "OPENAI_API_KEY=abc123def456": "key",
+    '"client_secret": "abcdef"': "key",
+    [`Use sk-${"a1".repeat(12)} here`]: "key",
+    "-----BEGIN RSA PRIVATE KEY-----": "key",
+    "DB_PASSWORD=hunter22": "password",
+    "**Mot de passe :** Soleil2024": "password",
+    "postgres://app:hunter22@db.example.test/app": "password",
+  };
+  for (const [line, kind] of Object.entries(flagged))
+    assert.deepEqual(findSecrets(`first\n${line}`), [{ line: 2, kind }], line);
+  for (const line of [
+    "password: <your password>",
+    "token=$TOKEN",
+    'api_key = "your-key"',
+    "password: ask the user",
+    "max_tokens: 4096",
+    "secret = process.env.SECRET1",
+    "https://example.test/a:b@c",
+  ])
+    assert.deepEqual(findSecrets(line), [], line);
+});
+
+test("hostile texts and file lists are read quickly", async () => {
+  const started = Date.now();
+  for (const text of [
+    "---" + "\n".repeat(65000),
+    "-eyJ".repeat(16000),
+    "a.".repeat(32000),
+    "password" + " ".repeat(65000),
+    "token:".repeat(10000),
+  ]) {
+    findSecrets(text);
+    assert.throws(() => parseSkill("a", text));
+  }
+  const deep = Array.from({ length: 4500 }, (_, i) => ({ path: `s${i % 450}/f${i}`, text: "" }));
+  const skills = Array.from({ length: 450 }, (_, i) => ({ path: `s${i}/SKILL.md`, text: "x" }));
+  const found = await readZipFile(new Blob([writeZip([...deep, ...skills])]));
+  assert.equal(found[7].files.length, 10);
+  assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`);
+});
+
+test("a folder is read like a ZIP and one unreadable skill does not stop the others", async () => {
+  const file = (path: string, body: BlobPart) =>
+    Object.defineProperty(new File([body], "f"), "webkitRelativePath", { value: path });
+  const found = await readFolder([
+    file("skills/a/SKILL.md", "\ufeff" + content("a")),
+    file("skills/a/scripts/run.sh", "x"),
+    file("skills/a/.git/config", "x"),
+    file("skills/b/SKILL.md", new Uint8Array([0xff, 0xfe, 0x00])),
+    file("skills/c/SKILL.md", "x".repeat(65537)),
+  ]);
+  assert.deepEqual(
+    found.map((f) => [f.text, f.problem, f.files]),
+    [
+      [content("a"), null, ["scripts/run.sh"]],
+      [null, "Not a UTF-8 text.", []],
+      [null, "Larger than 64 KB.", []],
+    ],
+  );
+  await assert.rejects(readFolder([file("a/readme.md", "x")]), /No SKILL.md/);
+});
+
+test("export then import into an empty account gives identical texts", async (t) => {
+  const f = await fixture(t),
+    a = await f.account("from@example.test"),
+    b = await f.account("to@example.test");
+  const texts: Record<string, string> = {
+    crlf: "---\r\nname: crlf\r\ndescription: test\r\n---\r\nBody\r\n",
+    emoji: content("emoji", 'é 😀 \u2028 \\ "quoted" \t tab'),
+    loose: "---\nname: loose\ndescription: Use when: writing\nlicense: MIT\n---\nno final newline",
+  };
+  for (const [name, text] of Object.entries(texts))
+    assert.equal((await f.call(`/api/skills/${name}`, "PUT", { content: text }, a)).status, 200);
+  const exported = async (cookie: string) => {
+    const response = await f.call("/api/export", "GET", undefined, cookie);
+    assert.match(response.headers.get("content-disposition")!, /bagaj-skills-[\d-]+\.zip/);
+    return readZipFile(await response.blob());
+  };
+  const found = await exported(a);
+  assert.deepEqual(
+    found.map((item) => item.path),
+    ["crlf/SKILL.md", "emoji/SKILL.md", "loose/SKILL.md"],
+  );
+  const preview: any = await (
+    await f.call("/api/import/preview", "POST", { texts: found.map((item) => item.text) }, b)
+  ).json();
+  assert.ok(preview.items.every((item: any) => item.status === "new"));
+  const saved = await f.call(
+    "/api/import",
+    "POST",
+    {
+      skills: found.map((item, i) => ({
+        name: preview.items[i].name,
+        content: item.text,
+        version: 0,
+      })),
+    },
+    b,
+  );
+  assert.equal(saved.status, 200, await saved.clone().text());
+  assert.deepEqual(
+    (await exported(b)).map((item) => item.text),
+    Object.values(texts),
+  );
+  // The same archive again: nothing to do.
+  const again: any = await (
+    await f.call("/api/import/preview", "POST", { texts: found.map((item) => item.text) }, b)
+  ).json();
+  assert.ok(again.items.every((item: any) => item.status === "identical"));
+  assert.equal((await f.call("/api/export", "GET")).status, 401);
+});
+
+test("GitHub loads only chosen subtree and names nearby files", async () => {
+  const original = globalThis.fetch,
+    calls: string[] = [];
+  try {
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      calls.push(url);
+      assert.equal(init?.credentials, "omit");
+      assert.equal(init?.referrerPolicy, "no-referrer");
+      if (url.startsWith("https://api.github.com/"))
+        return Response.json({
+          tree: [
+            { type: "blob", mode: "100644", path: "chosen/SKILL.md", size: 12 },
+            { type: "blob", mode: "100644", path: "chosen/readme.txt", size: 2 },
+            { type: "blob", mode: "100644", path: "outside/SKILL.md", size: 2 },
+            { type: "blob", mode: "120000", path: "chosen/link", size: 1 },
+          ],
+        });
+      assert.match(url, /^https:\/\/raw\.githubusercontent\.com\//);
+      return new Response("password: secret123");
+    };
+    const result = await readGitHub("https://github.com/owner/repo/tree/main/chosen");
+    assert.equal(result.label, "owner/repo");
+    assert.equal(result.found.length, 1);
+    assert.deepEqual(result.found[0].files, ["readme.txt"]);
+    assert.equal(calls.length, 2);
+    for (const address of [
+      "owner/repo",
+      "github.com/owner/repo.git",
+      "https://github.com/owner/repo/tree/main",
+      "https://github.com/owner/repo?tab=readme-ov-file#install",
+    ])
+      assert.equal((await readGitHub(address)).found.length, 2, address);
+    for (const status of [403, 404]) {
+      globalThis.fetch = async () => new Response(null, { status });
+      await assert.rejects(readGitHub("a/b"), status === 403 ? /60 an hour/ : /private/);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("GitHub rejects untrusted input and unsafe redirects", async () => {
+  for (const input of [
+    "https://evil.com/a/b",
+    "https://github.com.evil.com/a/b",
+    "https://github.com@evil.com/a/b",
+    "http://127.0.0.1",
+    "a/../b",
+  ])
+    await assert.rejects(readGitHub(input), /public GitHub/);
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => {
+      const r = Response.json({});
+      Object.defineProperty(r, "url", { value: "https://evil.com/" });
+      return r;
+    };
+    await assert.rejects(readGitHub("a/b"), /unsafe/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("import previews, saves, and exports without overwriting stale versions", async (t) => {
+  const f = await fixture(t),
+    cookie = await f.account("import@example.test");
+  const text = "---\nname: a\ndescription: test\n---\nhello";
+  const preview = await f.call("/api/import/preview", "POST", { texts: [text] }, cookie);
+  assert.equal(preview.status, 200);
+  assert.equal(((await preview.json()) as any).items[0].status, "new");
+  const saved = await f.call(
+    "/api/import",
+    "POST",
+    { skills: [{ name: "a", content: text, version: 0 }] },
+    cookie,
+  );
+  assert.deepEqual(await saved.json(), { created: 1, updated: 0 });
+  const stale = await f.call(
+    "/api/import",
+    "POST",
+    { skills: [{ name: "a", content: text + "!", version: 0 }] },
+    cookie,
+  );
+  assert.equal(stale.status, 409);
+  assert.deepEqual(((await stale.json()) as any).names, ["a"]);
+  const exported = await f.call("/api/export", "GET", undefined, cookie);
+  assert.equal(
+    new TextDecoder().decode(
+      await readZip(new Uint8Array(await exported.arrayBuffer()))[0].read(65536),
+    ),
+    text,
+  );
+});
+
+test("ZIP preserves text and rejects unsafe paths", async () => {
+  const text = "---\r\nname: a\r\ndescription: Use when: writing\r\n---\r\n😀";
+  const zip = writeZip([{ path: "a/SKILL.md", text }]);
+  const entries = readZip(zip);
+  assert.equal(new TextDecoder().decode(await entries[0].read(65536)), text);
+  assert.throws(() => readZip(writeZip([{ path: "../x/SKILL.md", text }])), /unsafe path/i);
+  await assert.rejects(entries[0].read(1));
+});
+
+test("rename preserves other front matter and invalid text is refused", () => {
+  const text = "---\r\nname: >\r\n  old\r\ndescription: test\r\n---\r\nbody";
+  assert.equal(withName(text, "new"), "---\r\nname: new\r\ndescription: test\r\n---\r\nbody");
+  assert.throws(() => parseSkill("a", "---\nname: a\ndescription: test\n---\n\0"), /text/);
+});
+
+test("the diff shows changed lines that look like a file header", () => {
+  const diff = createTwoFilesPatch(
+    "a",
+    "a",
+    "one\n-- old rule\n",
+    "one\n++ new rule\n",
+    "v1",
+    "v2",
+  );
+  const html = renderToStaticMarkup(createElement(DiffView, { diff }));
+  assert.match(html, /--- old rule/);
+  assert.match(html, /\+\+\+ new rule/);
+  assert.doesNotMatch(html, /v1|=====/);
+});

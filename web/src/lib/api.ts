@@ -1,3 +1,11 @@
+export type ImportItem = {
+  name: string | null;
+  description: string | null;
+  status: "new" | "invalid" | "identical" | "conflict";
+  version: number | null;
+  suggestion: string | null;
+  reason: string | null;
+};
 export type User = { id: string; email: string; name: string; admin?: boolean };
 export type Grant = { email: string; createdAt: number };
 export type Skill = {
@@ -77,9 +85,24 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public names: string[] = [],
+    public code = "",
   ) {
     super(message);
   }
+}
+async function failure(response: Response) {
+  const data = (await response.json().catch(() => ({}))) as {
+    message?: string;
+    error?: string;
+    names?: string[];
+  };
+  return new ApiError(
+    data.message || data.error || `Request failed (${response.status})`,
+    response.status,
+    data.names,
+    data.error,
+  );
 }
 async function request<T>(
   path: string,
@@ -97,19 +120,24 @@ async function request<T>(
         : { "Content-Type": body instanceof Blob ? body.type : "application/json" },
     body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
   });
-  const data: unknown = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const failure = data as { message?: string; error?: string };
-    throw new ApiError(
-      failure.message || failure.error || `Request failed (${response.status})`,
-      response.status,
-    );
-  }
-  return data as T;
+  if (!response.ok) throw await failure(response);
+  return (await response.json().catch(() => ({}))) as T;
 }
 const skillPath = (name: string) => `/api/skills/${encodeURIComponent(name)}`;
 export const imageUrl = (name: string, version: number) => `${skillPath(name)}/image?v=${version}`;
 export const api = {
+  previewImport: (texts: string[]) =>
+    request<{ items: ImportItem[] }>("/api/import/preview", "POST", { texts }),
+  importSkills: (skills: { name: string; content: string; version: number }[], note?: string) =>
+    request<{ created: number; updated: number }>("/api/import", "POST", {
+      skills,
+      ...(note === undefined ? {} : { note }),
+    }),
+  exportSkills: async (): Promise<Blob> => {
+    const response = await fetch("/api/export", { credentials: "include" });
+    if (!response.ok) throw await failure(response);
+    return response.blob();
+  },
   me: () => request<{ user: User }>("/api/me"),
   grants: () => request<{ grants: Grant[] }>("/api/admin/grants"),
   addGrant: (email: string) => request<{ grant: Grant }>("/api/admin/grants", "POST", { email }),

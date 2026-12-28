@@ -66,7 +66,7 @@ Bagaj.io only: a self-hosted copy has no billing. Plus uses Stripe with optional
 On a self-hosted copy only the D1 counter `mcp_usage_days` below exists, in its own database.
 
 - Cloudflare Web Analytics (site `bagaj.io`, cookieless beacon in `index.html` and the legal pages) counts visits and page views.
-- `worker/analytics.ts` `track()` writes product events to Workers Analytics Engine (binding `EVENTS`, dataset `bagaj_events`): `signup` (blob2 `email`/`google`), `connect` (blob3 AI tool family from the OAuth client name), `mcp_call` (blob2 tool name, blob4 `ok`/`error`), `skill_created` and `skill_updated` (blob2 `web`/`mcp`). `index1` is an HMAC of the user id with `AUTH_SECRET`; never an email, skill text, prompt or tool argument. Rows are kept 3 months.
+- `worker/analytics.ts` `track()` writes product events to Workers Analytics Engine (binding `EVENTS`, dataset `bagaj_events`): `signup` (blob2 `email`/`google`), `connect` (blob3 AI tool family from the OAuth client name), `mcp_call` (blob2 tool name, blob4 `ok`/`error`), `skill_created` and `skill_updated` (blob2 `web`/`mcp`/`import`; one import writes at most one event of each, whatever the number of skills). `index1` is an HMAC of the user id with `AUTH_SECRET`; never an email, skill text, prompt or tool argument. Rows are kept 3 months.
 - A skill loaded natively (see [Native skills](#native-skills)) counts as an `mcp_call` named `native_skill`, without the skill's name.
 - `countMcpCall()` adds every MCP tool call (read or write, ok or error) and every native load to D1 `mcp_usage_days` (`userKey` = the same HMAC key, `day` = UTC `YYYY-MM-DD`, `calls`). Daily active accounts: `SELECT day, COUNT(*) AS accounts, SUM(calls) AS calls FROM mcp_usage_days GROUP BY day ORDER BY day DESC`. The counter starts on 13 Dec 2026; before that only Analytics Engine holds calls (2 on 2 Dec, from the QA probe).
 - `npm run kpis` prints the last 7 days against the 7 before (visits, sign-ups, activated sign-ups, weekly active users, active users per AI tool, MCP error rate, D1 totals). It reads a read-only token (Account Analytics Read + D1 Read) from `CLOUDFLARE_API_TOKEN` or `~/.config/bagaj/kpis-token`. A Hermes cron posts it to Discord every Monday at 09:00 Paris.
@@ -113,6 +113,30 @@ A skill can have one image, for example the portrait of an agent (`../IDEA.md`, 
 - **Not a skill change.** Setting or removing it creates no version, does not touch the skill's `updatedAt`, and counts neither toward the plan's characters nor for the clean-up. The MCP tools do not return it.
 - **Undo.** Removing deletes the image at once. The page keeps the bytes until the user leaves it, so « Undo » saves them again.
 
+## Import and export
+
+A user brings existing skills in at once and takes all of them out at any time (`../IDEA.md`, decision 34). Page `/import`, not `/skills/import`: a skill can be called `import`.
+
+**Export.** `GET /api/export` is a ZIP of `<name>/SKILL.md` with the stored text of each skill, unchanged. Unzipped into `~/.claude/skills` or `~/.agents/skills`, Claude Code and Codex read it as is, including front matter that strict YAML refuses. State, history and image are not in it. Importing it into an empty account gives identical texts.
+
+**Reading a source happens in the browser** (`web/src/lib/import.ts`, `worker/zip.ts`), so the server never fetches an address a user typed and never opens an archive. Only the `SKILL.md` texts are sent.
+
+- A skill is any file named `SKILL.md`. The other files under its folder are listed as not imported: Bagaj keeps one text per skill.
+- ZIP: 20 MB and 5,000 files at most. An absolute path or a `..` refuses the whole archive. Each text is inflated up to 64 KB and no further, whatever size the archive declares. No ZIP64, no encryption.
+- GitHub: `owner/repo` or a `github.com` address, with an optional `/tree/<branch>/<folder>`. Requests go to `api.github.com` (one call, 60 an hour without an account) and `raw.githubusercontent.com` only, without cookies; a redirect to another host is refused. A branch name that contains a slash is not recognised.
+- An import holds 500 skills and 5 MB of text at most.
+- Lines that look like a key or a password are flagged by number, and that skill is not selected by default.
+
+**Preview** (`POST /api/import/preview`, `{ texts }`) saves nothing and answers one item per text: `new`, `identical`, `conflict` or `invalid` with the reason. A conflict carries the `version` it would replace and a free name as `suggestion`. `version` is null when the conflict is with another skill of the same import, which can only be skipped or renamed.
+
+**Saving** (`POST /api/import`) is all or nothing. Each skill carries the `version` the user agreed to replace, 0 when the name must be free.
+
+1. A name taken or changed since the preview: 409 `conflict`. Nothing is overwritten silently.
+2. A plan limit passed: 409 `limit_reached`, before anything is written. Skills are counted in order, after the ones that get shorter; `names` lists those that do not fit.
+3. One database transaction writes everything. It starts by checking that the account has not changed since it was read; otherwise it is undone and tried again.
+
+A new version keeps the skill's history, state and image, and its note says where it came from.
+
 ## Web API (JSON, session cookie, same origin)
 
 | Method | Path | Body | Response |
@@ -129,6 +153,9 @@ A skill can have one image, for example the portrait of an agent (`../IDEA.md`, 
 | PUT | `/api/skills/:name/state` | `{ content, revision }` | `{ state, changed }`, or 409 `conflict` when `revision` is not the current one |
 | GET | `/api/skills/:name/versions` | | `{ versions: [{ version, source, note, createdAt }] }` (newest first) |
 | GET | `/api/skills/:name/versions/:version` | | `{ version: { version, content, source, note, createdAt, diff } }` (`diff` against the previous version) |
+| GET | `/api/export` | | ZIP of every skill as `<name>/SKILL.md` |
+| POST | `/api/import/preview` | `{ texts }` | `{ items: [{ name, description, status, version, suggestion, reason }] }`, same order as `texts` |
+| POST | `/api/import` | `{ skills: [{ name, content, version }], note? }` | `{ created, updated }`, or 409 `conflict` / `limit_reached` with `names` |
 | GET | `/api/usage` | | `{ plan, skills, characters, limits: { skills, characters } }` |
 | GET | `/api/admin/grants` | verified admin only | `{ grants: [{ email, createdAt }] }`, newest first |
 | POST | `/api/admin/grants` | verified admin only; `{ email }` | `{ grant: { email, createdAt } }` |
@@ -141,7 +168,7 @@ A skill can have one image, for example the portrait of an agent (`../IDEA.md`, 
 | GET | `/api/connections` | | `{ connections: [{ clientId, clientName, connectedAt, lastUsedAt }] }` |
 | DELETE | `/api/connections/:clientId` | | `{ ok: true }` (revokes all tokens of that client for this user) |
 
-Errors: `{ error: "<code>", message: "<readable sentence>" }` with 400/401/404/409/413.
+Errors: `{ error: "<code>", message: "<readable sentence>" }`, plus `names` when some skills of an import are the cause, with 400/401/404/409/413.
 
 Better Auth endpoints used by the UI: `POST /api/auth/sign-up/email {email,password,name}`, `POST /api/auth/sign-in/email {email,password}`, `POST /api/auth/sign-in/social` for Google, and `POST /api/auth/sign-out`. Google is enabled only with both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` Worker secrets. Register `https://bagaj.io/api/auth/callback/google` and `https://backpack.chtatar-zacaria.workers.dev/api/auth/callback/google` with Google. A verified Google email links to the existing email/password user. Password sign-up never proves the email, so that first Google link removes the password, the sessions and the AI connection tokens of that user: only the Google owner keeps access. No e-mail verification for password sign-up in stage 1.
 
@@ -249,7 +276,7 @@ The steps are in the `offer` result and the consent rule in the tool description
 
 The app and landing share the dark tokens in `web/src/landing/tokens.css`.
 
-React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) + motion. Pages: `/` (landing with sign in / sign up; sign-in only on a self-hosted copy), `/skills`, `/skills/:name` (Write / Preview, State, History; the open tab is in the URL: `?tab=state`, `?tab=history`), `/connect`, `/settings`, `/authorize` (OAuth consent).
+React + Vite + Tailwind v4 + shadcn-style components (`web/src/components/ui`) + motion. Pages: `/` (landing with sign in / sign up; sign-in only on a self-hosted copy), `/skills`, `/skills/:name` (Write / Preview, State, History; the open tab is in the URL: `?tab=state`, `?tab=history`), `/import`, `/connect`, `/settings`, `/authorize` (OAuth consent).
 
 ## Checks
 

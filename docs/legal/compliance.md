@@ -52,7 +52,7 @@ Decision 13 was recorded on 2 December while this research ran. A paid consumer 
 
 | # | Gap | Fix | Owner | Detail |
 |---|---|---|---|---|
-| X1 | Account deletion and full export work only by email. | Add "Delete my account" and "Export all my skills" in Settings. | builder | §2.8 |
+| X1 | Account deletion works only by email. Skill texts export in one click since 28 December 2026; state, images and settings still go by email. | Add "Delete my account" in Settings. | builder | §2.8 |
 | X2 | Expired sessions keep the IP address and user agent with no purge. | Delete expired `session`, `oauth_codes` and `oauth_tokens` rows on a schedule. | builder | §2.7 |
 | X3 | The terms set no minimum age. | Add "You must be at least 15 years old". | copywriter | §2.9 |
 | X4 | Email addresses are not verified and there is no password reset. | Add email verification and reset when an email sender is chosen. | builder | §2.10 |
@@ -171,7 +171,7 @@ Google's own rules ask for the same disclosure: "You must disclose all user data
 
 **Already done.** The privacy page promises one month. A skill is a Markdown file in an open format, so portability is easy. The user can delete a skill and disconnect an app in the interface (`DELETE /api/skills/:name`, `DELETE /api/connections/:clientId`).
 
-**Missing (X1).** `worker/api.ts` has no route to delete the account or export everything. Both go through an email to z@havesomecode.io. That is lawful and fine for 10 users. It becomes manual work as the user count grows.
+**Missing (X1).** `GET /api/export` gives the text of all skills. `worker/api.ts` has no route to delete the account or to export the state, images and settings. Those go through an email to z@havesomecode.io. That is lawful and fine for 10 users. It becomes manual work as the user count grows.
 
 ### 2.9 Children
 

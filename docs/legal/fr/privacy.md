@@ -11,6 +11,7 @@ Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que vo
 - **Vos compétences.** Chaque compétence est un fichier Markdown, avec son historique de versions.
 - **L'état d'une compétence**, pour celles qui en gardent un. C'est un court texte qui dit où vous en êtes, par exemple ce qui est prévu et ce que vous avez décidé. Votre agent IA le met à jour au fil de votre travail, et vous pouvez le lire, le modifier ou le vider sur la page de la compétence. Nous gardons le texte actuel et le précédent, pour que vous puissiez revenir en arrière.
 - **L'image d'une compétence**, si vous en ajoutez une. Votre navigateur la recadre en petit carré et l'encode à nouveau avant de l'envoyer, ce qui retire les informations qu'une photo contient, comme le lieu où elle a été prise. Nous ne recevons que cette petite image, jamais le fichier d'origine. Vous seul pouvez la voir, une fois connecté à Bagaj, et elle n'est pas envoyée à votre IA.
+- **Les compétences que vous importez.** Votre navigateur ouvre le ZIP ou le dossier que vous choisissez et ne nous envoie que le texte de chaque `SKILL.md`. Les autres fichiers ne nous sont jamais envoyés.
 - **Vos réglages**, par exemple si les mises à jour des compétences s'appliquent automatiquement et si les citations mot pour mot sont autorisées. Nous gardons aussi la fréquence à laquelle votre IA propose un ménage de vos compétences, la date de sa dernière proposition et celle de votre dernier ménage.
 - **Les sessions de connexion.** Pour chaque session, nous enregistrons l'adresse IP et le user agent du navigateur d'où elle a été ouverte. Nous les utilisons pour vous garder connecté et protéger votre compte.
 - **Les applications d'IA connectées.** Pour chaque application que vous connectez à Bagaj (Claude, ChatGPT ou autre), nous gardons son nom, la date de connexion et la date de dernière utilisation. Nous gardons aussi les jetons d'accès qui lui permettent d'atteindre vos compétences, sous forme hachée.
@@ -52,6 +53,7 @@ Quand votre agent charge une compétence, celle-ci et son état sont envoyés au
 - **Cloudflare** héberge Bagaj et traite les requêtes qui lui sont adressées, y compris les journaux de requêtes qu'il conserve, le comptage des visites, les événements d'usage et les signalements de panne.
 - **Google**, si vous utilisez « Continuer avec Google ». Google nous indique votre nom, votre adresse e-mail et votre photo de profil, et apprend que vous vous connectez à Bagaj. La politique de confidentialité de Google s'applique à ce qu'il en fait.
 - **Stripe Payments Europe, Limited** (Irlande), si vous vous abonnez à Plus. Nous lui envoyons votre adresse e-mail. Il recueille votre carte bancaire et vos informations de facturation, traite le paiement et nous indique s'il a abouti. Pour les données de paiement qu'il conserve pour ses propres besoins, comme la prévention de la fraude et la comptabilité, la politique de confidentialité de Stripe s'applique (stripe.com/privacy).
+- **GitHub**, si vous importez des compétences depuis un dépôt public. Votre navigateur demande les fichiers directement à GitHub, qui voit donc votre adresse IP et le dépôt choisi. Nous ne lui envoyons rien à votre sujet.
 - **Le fournisseur d'IA que vous connectez** reçoit les compétences que votre agent charge, avec leur état.
 
 Personne d'autre ne les reçoit.
@@ -82,7 +84,7 @@ Selon le RGPD, vous pouvez :
 - faire corriger des données inexactes (rectification) ;
 - faire supprimer vos données (effacement) ;
 - nous demander de limiter l'usage de vos données pendant l'examen d'une demande (limitation) ;
-- recevoir vos compétences, leur état, leur image et vos réglages dans un format portable (portabilité) ;
+- recevoir vos compétences, leur état, leur image et vos réglages dans un format portable (portabilité). Le bouton « Export all », sur la page Skills, vous donne d'un coup le texte de toutes vos compétences ;
 - vous opposer à certains usages de vos données (opposition).
 
 Vous pouvez aussi nous indiquer ce qu'il doit advenir de vos données après votre décès.

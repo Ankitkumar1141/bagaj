@@ -4,6 +4,7 @@ import { addGrant, isAdmin, listGrants, removeGrant } from "./admin";
 import { billingAction, billingUsage } from "./billing";
 import { deleteImage, getImage, getImageDate, saveImage } from "./images";
 import { consent, validateRequest } from "./oauth";
+import { previewImport, importSkills, exportSkills } from "./import";
 import {
   DomainError,
   deleteSkill,
@@ -58,6 +59,28 @@ export async function handleApi(
           await objectBody(request),
         ),
       );
+    if (path.startsWith("/api/import") && method === "POST") {
+      if (Number(request.headers.get("content-length")) > 12 * 1024 * 1024)
+        throw new DomainError(413, "too_large", "Request body is too large.");
+      if (path === "/api/import/preview")
+        return Response.json(
+          await previewImport(env.DB, user.id, (await objectBody(request)).texts),
+        );
+      if (path === "/api/import") {
+        const body = await objectBody(request),
+          result = await importSkills(env, user.id, body.skills, body.note);
+        if (result.created) await track(env, "skill_created", user.id, { detail: "import" });
+        if (result.updated) await track(env, "skill_updated", user.id, { detail: "import" });
+        return Response.json(result);
+      }
+    }
+    if (path === "/api/export" && method === "GET")
+      return new Response(await exportSkills(env.DB, user.id), {
+        headers: {
+          "content-type": "application/zip",
+          "content-disposition": `attachment; filename="bagaj-skills-${new Date().toISOString().slice(0, 10)}.zip"`,
+        },
+      });
     if (path === "/api/skills" && method === "GET")
       return Response.json({ skills: await listSkills(env.DB, user.id) });
     if (path === "/api/settings" && method === "GET")
@@ -172,7 +195,10 @@ export async function handleApi(
     throw new DomainError(404, "not_found", "Endpoint not found.");
   } catch (e) {
     if (e instanceof DomainError)
-      return Response.json({ error: e.code, message: e.message }, { status: e.status });
+      return Response.json(
+        { error: e.code, message: e.message, ...(e.names ? { names: e.names } : {}) },
+        { status: e.status },
+      );
     if (e instanceof SyntaxError || e instanceof URIError)
       return Response.json(
         { error: "invalid_request", message: "Invalid request." },

@@ -46,6 +46,8 @@ import {
 import { Badge, Button, Card, Input, Textarea } from "@/components/ui/primitives";
 import { DiffView } from "@/components/DiffView";
 import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
+import { ErrorLine } from "@/components/ErrorLine";
+import { ImportPage } from "@/ImportPage";
 import { CopyBlock, InstallPicker, Landing } from "@/Landing";
 import { homeRedirect, safeNext } from "@/lib/home";
 import { selfHosted, instanceOrigin } from "@/lib/self-hosted";
@@ -100,21 +102,6 @@ function Page({ children }: { children: ReactNode }) {
       {children}
     </motion.div>
   );
-}
-function ErrorLine({ error }: { error: string }) {
-  return error ? (
-    <p className="error" role="alert">
-      {error.split(/(https?:\/\/\S+)/).map((part, i) =>
-        /^https?:\/\//.test(part) ? (
-          <a key={i} href={part} target="_blank" rel="noreferrer">
-            {part}
-          </a>
-        ) : (
-          part
-        ),
-      )}
-    </p>
-  ) : null;
 }
 function AuthCard({
   onSuccess,
@@ -415,6 +402,8 @@ function Shell({ children }: { children: ReactNode }) {
 function Skills() {
   const [skills, setSkills] = useState<SkillSummary[] | null>(null);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState("");
   const reduced = useReducedMotion();
   useEffect(() => {
     api
@@ -422,6 +411,27 @@ function Skills() {
       .then((r) => setSkills(r.skills))
       .catch((e) => setError(message(e)));
   }, []);
+  async function exportAll(count: number) {
+    setExporting(true);
+    setExported("");
+    setError("");
+    try {
+      const url = URL.createObjectURL(await api.exportSkills());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `bagaj-skills-${new Date().toISOString().slice(0, 10)}.zip`;
+      link.click();
+      // Some browsers read the file after click() returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setExported(
+        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the current text of each skill, not its state, history or image.`,
+      );
+    } catch (e) {
+      setError(e instanceof TypeError ? "Bagaj could not be reached. Try again." : message(e));
+    } finally {
+      setExporting(false);
+    }
+  }
   return (
     <>
       <div className="section-heading">
@@ -430,11 +440,28 @@ function Skills() {
           <h1>Skills</h1>
           <p className="muted">The instructions your AI takes with it.</p>
         </div>
-        <Link to="/skills/new" className="button button-primary">
-          <Plus size={16} /> New skill
-        </Link>
+        <div className="heading-actions">
+          <Link to="/import" className="button button-secondary">
+            Import
+          </Link>
+          {!!skills?.length && (
+            <Button
+              variant="secondary"
+              disabled={exporting}
+              onClick={() => void exportAll(skills.length)}
+            >
+              {exporting ? "Preparing…" : "Export all"}
+            </Button>
+          )}
+          <Link to="/skills/new" className="button button-primary">
+            <Plus size={16} /> New skill
+          </Link>
+        </div>
       </div>
       <ErrorLine error={error} />
+      <p className="export-status" role="status">
+        {exported}
+      </p>
       {skills === null && !error && (
         <div className="skill-list" role="status" aria-busy="true" aria-label="Loading skills">
           {[0, 1, 2].map((n) => (
@@ -455,9 +482,14 @@ function Skills() {
           <p>
             Connect Bagaj to your AI, then send it 3 texts you wrote and ask it to build your voice.
           </p>
-          <Link className="button button-primary" to="/connect">
-            Connect your AI <ArrowRight size={16} />
-          </Link>
+          <div className="heading-actions">
+            <Link className="button button-primary" to="/connect">
+              Connect your AI <ArrowRight size={16} />
+            </Link>
+            <Link className="button button-secondary" to="/import">
+              Import skills
+            </Link>
+          </div>
         </Card>
       )}
       <div className="skill-list">
@@ -1778,6 +1810,14 @@ export function App() {
           element={
             <Shell>
               <SkillDetail />
+            </Shell>
+          }
+        />
+        <Route
+          path="/import"
+          element={
+            <Shell>
+              <ImportPage />
             </Shell>
           }
         />

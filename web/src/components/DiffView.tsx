@@ -4,15 +4,10 @@ export function DiffView({ diff, reveal }: { diff: string; reveal?: boolean }) {
   let old = 0,
     current = 0,
     added = 0;
+  // Cut the file header by position: a changed line can start with "---" or "+++" too.
   const lines = diff
+    .slice(diff.search(/^@@/m))
     .split("\n")
-    .filter(
-      (line) =>
-        !line.startsWith("===") &&
-        !line.startsWith("---") &&
-        !line.startsWith("+++") &&
-        !line.startsWith("Index:"),
-    )
     .map((line, i) => {
       const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
       if (hunk) {

@@ -1,3 +1,13 @@
+/** Group 1 is the YAML text. No `\s*` before the line break: it would be quadratic on a hostile text. */
+export const FRONT_MATTER = /^---[^\S\n]*\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+/** The same text under another name: only the front matter's `name` value changes. */
+export function withName(content: string, name: string) {
+  return content.replace(FRONT_MATTER, (front) =>
+    front.replace(/^name:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*/m, () => `name: ${name}`),
+  );
+}
+
 const fold = (value: string) =>
   value.replace(
     /^(\S[^\n]*)\n(\n*)(?=\S)/gm,
