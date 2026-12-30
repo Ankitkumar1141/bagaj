@@ -206,7 +206,7 @@ export async function saveSkill(
   source: "web" | "mcp",
   note?: unknown,
   /** Left out, the new version keeps the files of the one it replaces. */
-  newFiles?: SkillFile[],
+  restored?: { skillId: string; files: SkillFile[] },
 ) {
   const db = env.DB;
   const parsed = parseSkill(name, content);
@@ -217,8 +217,10 @@ export async function saveSkill(
       .prepare(`${CURRENT} WHERE s.userId=? AND s.name=?`)
       .bind(userId, name)
       .first<Skill>();
+    // Deleted meanwhile, even if saved again under the same name: its files are erased.
+    if (restored && old?.id !== restored.skillId) return missing();
     const oldFiles = old ? filesOf(old) : [],
-      files = newFiles ?? oldFiles;
+      files = restored?.files ?? oldFiles;
     if (old && old.content === parsed.content && !fileChanges(oldFiles, files).length)
       return {
         skill: await getSkill(db, userId, name),
@@ -328,8 +330,17 @@ export async function restoreSkill(
   name: string,
   version: unknown,
 ) {
-  const { content, files } = await getVersion(env.DB, userId, name, version as number);
-  return saveSkill(env, userId, name, content, "web", `Restored from v${version}`, files);
+  if (!Number.isSafeInteger(version)) return missing();
+  const old = await env.DB.prepare(
+    "SELECT v.skillId,v.content,v.files FROM skill_versions v JOIN skills s ON s.id=v.skillId WHERE s.userId=? AND s.name=? AND v.version=?",
+  )
+    .bind(userId, name, version)
+    .first<{ skillId: string; content: string; files: string }>();
+  if (!old) return missing();
+  return saveSkill(env, userId, name, old.content, "web", `Restored from v${version}`, {
+    skillId: old.skillId,
+    files: filesOf(old),
+  });
 }
 export async function deleteSkill(db: D1Database, userId: string, name: string) {
   const [result] = await db.batch([

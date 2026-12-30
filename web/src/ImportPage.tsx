@@ -324,10 +324,17 @@ export function Review({
     }));
     try {
       let next = 0;
-      await pool(uploads, async (file) => {
+      const send = async (file: (typeof uploads)[number]) => {
         setSending({ file: ++next, of: uploads.length });
         await api.uploadFile(await file.read());
-      });
+      };
+      // The server holds a whole file, several times over, in 128 MB of memory.
+      const large = (file: (typeof uploads)[number]) => file.size > 1024 * 1024;
+      await pool(
+        uploads.filter((file) => !large(file)),
+        send,
+      );
+      await pool(uploads.filter(large), send, 2);
       setSending(null);
       const result = await api.importSkills(skills, `Imported from ${label}`.slice(0, 200));
       onDone({ ...result, names: skills.map((s) => s.name) });

@@ -81,10 +81,12 @@ export function nativeSkills(env: Env, userId: string, tool: string) {
                 ).slice(0, 99),
               ].map(async (skill) => (await render(skill)).entry),
             )
-          ).filter(
-            (entry) =>
-              (bytes += new TextEncoder().encode(JSON.stringify(entry)).length + 1) <= LIST_BYTES,
-          ),
+          ).filter((entry) => {
+            const size = new TextEncoder().encode(JSON.stringify(entry)).length + 1;
+            if (bytes + size > LIST_BYTES) return false;
+            bytes += size;
+            return true;
+          }),
         };
       },
       async get(uri) {

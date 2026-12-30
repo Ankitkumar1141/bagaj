@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { filePathProblem, pathCollisions } from "../worker/file-paths";
+import { restoreSkill } from "../worker/skills";
 import { readZip } from "../worker/zip";
 import { readZipFile } from "../web/src/lib/import";
 import { fixture, origin, rpc, token } from "./helpers";
@@ -354,6 +355,7 @@ test("Claude gets every file of a skill, with the size and digest announced", as
 
 test("the native list stays under the 512 KB Claude reads", async (t) => {
   const f = await setup(t, { SELF_HOSTED: "true" });
+  await f.save("small", {});
   const [{ digest }] = await f.upload(f.cookie, { x: "x" });
   const skills = Array.from({ length: 12 }, (_, s) => ({
     name: `s${s}`,
@@ -367,6 +369,43 @@ test("the native list stays under the 512 KB Claude reads", async (t) => {
   assert.ok(answer.length < 512 * 1024, `${answer.length}`);
   assert.equal(JSON.parse(answer).result.skills[0].frontmatter.name, "skill-upkeep");
   assert.ok(JSON.parse(answer).result.skills.length > 3);
+  // The oldest skill still fits after larger ones that do not.
+  assert.ok(JSON.parse(answer).result.skills.some((s: any) => s.frontmatter.name === "small"));
+});
+
+test("a restore is refused when the skill is deleted at the same time", async (t) => {
+  const f = await setup(t);
+  for (const recreated of [false, true]) {
+    await f.save("a", { "run.sh": "one" });
+    // Runs right after the restore has read the old version.
+    const meanwhile = async () => {
+      assert.equal((await f.call("/api/skills/a", "DELETE", undefined, f.cookie)).status, 200);
+      if (recreated) await f.save("a", {}, 0, "another skill");
+    };
+    let first = true;
+    const DB = {
+      batch: (statements: D1PreparedStatement[]) => f.DB.batch(statements),
+      prepare(sql: string) {
+        const statement = f.DB.prepare(sql);
+        if (!first) return statement;
+        first = false;
+        return {
+          bind: (...values: unknown[]) => ({
+            first: async () => {
+              const row = await statement.bind(...values).first();
+              await meanwhile();
+              return row;
+            },
+          }),
+        };
+      },
+    } as unknown as D1Database;
+    const { id } = (await f.DB.prepare("SELECT id FROM user").first<{ id: string }>())!;
+    await assert.rejects(restoreSkill({ ...f.env, DB }, id, "a", 1), { status: 404 });
+    assert.equal((await f.get("/api/export")).status, 200);
+    assert.equal((await f.get("/api/skills/a")).status, recreated ? 200 : 404);
+    if (recreated) assert.deepEqual((await f.skill("a")).files, []);
+  }
 });
 
 test("the other AIs read the files with a tool, or fetch the folder with a link", async (t) => {

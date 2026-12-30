@@ -106,11 +106,11 @@ export const isScript = (path: string, bytes?: Uint8Array) =>
 export const scriptsOf = (files: { path: string; run?: true }[]) =>
   new Set(files.filter((f) => f.run || isScript(f.path)).map((f) => f.path));
 
-/** 8 at a time; the first failure stops the rest. */
-export async function pool<T>(items: T[], run: (item: T) => Promise<void>) {
+/** 8 at a time by default; the first failure stops the rest. */
+export async function pool<T>(items: T[], run: (item: T) => Promise<void>, width = 8) {
   let next = 0;
   await Promise.all(
-    Array.from({ length: 8 }, async () => {
+    Array.from({ length: width }, async () => {
       while (next < items.length)
         try {
           await run(items[next++]);

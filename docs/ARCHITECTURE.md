@@ -259,7 +259,7 @@ Bagaj declares the MCP [Skills extension](https://modelcontextprotocol.io/extens
 | `skills/get` | the entry of `skill-upkeep` or of any of the user's skills, listed or not |
 | `resources/read` | one file of a skill: `skill://<name>/SKILL.md` or `skill://<name>/<path>` |
 
-Each entry lists every file of the folder with its size and SHA-256 digest. Claude accepts 512 KB for the whole list: past it, the skills saved longest ago are left out, and `list_skills` still returns them.
+Each entry lists every file of the folder with its size and SHA-256 digest. Claude accepts 512 KB for the whole list: the most recently saved skills come first, one that no longer fits is left out, and `list_skills` still returns it.
 
 - **Private.** Every query is bound to the token's user, and results carry `cacheScope: "private"` and `ttlMs: 0`. Another user's skill answers « not found » (`-32602`); a revoked token gets 401.
 - **The served text is the stored text, with two exceptions.** Size and SHA-256 digest are computed on what is served; the stored text never changes. Files are always served unchanged.
