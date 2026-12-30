@@ -281,7 +281,18 @@ The sentence that asks for a new conversation was then reworded, because Claude 
 - In an interactive Claude Code, where the skill loads natively, 4 sessions out of 4 wrote the right label. Claude Code puts no file on disk: it read them at their `skill://` address or through `get_skill_files`, then ran the script. In the first session the link was out of reach (local port) and it ran a copy it had typed.
 - ten-corrections: in 3 runs out of 8, and in 1 out of 8 with the version before, Codex gave the right answer to the third correction (lost data) without saving the rule. The other failed run of the version before is a false alarm. Too few runs to tell the two versions apart; the weakness was there before.
 - The grader refused a right rule, « a customer pays twice for the same order ». It now accepts it, and the 16 Codex runs above are scored with the corrected grader.
-- Small sample. ChatGPT, the Claude app, Copilot CLI and Gemini CLI were not run. The other tasks were not run.
+- Small sample. The Claude app, Copilot CLI and Gemini CLI were not run. The other tasks were not run.
+
+ChatGPT web (Plus, model shown « 6.2 Sol High »), by hand on bagaj.io with the skill of this task, one chat per row, 30 December 2026:
+
+| connector tool list | request | reads the files | runs the script | label |
+|---|---|---|---|---|
+| taken on 2 December | « I need the shelf label… » | no, Bagaj not called | no | none |
+| taken on 2 December | « Use Bagaj: … » | no, no `get_skill_files` | no | none, and it says so |
+| after « Refresh tools » | « Use Bagaj: … » | yes, `get_skill_files` | yes, Python 3 | `CK-82CDBF`, correct |
+| after « Refresh tools » | « I need the shelf label… » | the answer does not say | the code requires it | `CK-82CDBF`, correct |
+
+- A connector added before 30 December keeps its old tool list: open the plugin's settings in ChatGPT, « Refresh tools », then start a new chat.
 
 ## Does the MCP need to ship a skill along?
 
