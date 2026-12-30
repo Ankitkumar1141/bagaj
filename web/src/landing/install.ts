@@ -48,6 +48,7 @@ export const installTools = (origin = "https://bagaj.io"): InstallTool[] => [
       "Paste the name and URL, choose OAuth, tick I understand and want to continue.",
       "Click Create as a plugin, sign in to Bagaj and approve.",
       `Where your plan cannot write, edit your skills on ${new URL(origin).host}. ChatGPT reads the updated version next time.`,
+      "If you connected Bagaj before 30 December 2026, open Bagaj's plugin settings in ChatGPT, select Refresh tools, then start a new chat.",
     ],
   },
   {

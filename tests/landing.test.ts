@@ -30,6 +30,14 @@ test("installation sentences and copy blocks match the script", () => {
       assert.equal(url, "https://bagaj.io/mcp");
   }
 });
+test("ChatGPT setup explains how to refresh an older connection", async () => {
+  const { setupPrompt } = await import("../web/src/landing/install");
+  const chatgpt = installTools().find((tool) => tool.id === "chatgpt")!;
+  const guidance =
+    "If you connected Bagaj before 30 December 2026, open Bagaj's plugin settings in ChatGPT, select Refresh tools, then start a new chat.";
+  assert.ok(chatgpt.steps?.includes(guidance));
+  assert.ok(setupPrompt().includes(guidance));
+});
 test("the setup prompt carries every tool's copy block", async () => {
   const { setupPrompt } = await import("../web/src/landing/install");
   for (const tool of installTools())

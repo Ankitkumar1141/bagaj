@@ -165,6 +165,7 @@ Authentication: OAuth
 2. Paste the name and URL, choose OAuth, tick I understand and want to continue.
 3. Click Create as a plugin, sign in to Bagaj and approve.
 4. Where your plan cannot write, edit your skills on bagaj.io. ChatGPT reads the updated version next time.
+5. If you connected Bagaj before 30 December 2026, open Bagaj's plugin settings in ChatGPT, select Refresh tools, then start a new chat.
 
 **Swap when approved:** once the Bagaj plugin is approved in the ChatGPT directory, replace steps 1 to 3 with `Open the ChatGPT directory, search "Bagaj", click Connect.` and drop the developer-mode lines. Do not publish that wording before approval.
 
