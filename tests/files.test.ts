@@ -278,7 +278,10 @@ test("the quota counts a content once, refuses past it, and frees it with the sk
   assert.equal(refused.status, 409);
   const body: any = await refused.json();
   assert.equal(body.error, "limit_reached");
-  assert.match(body.message, /free plan holds 20 MB of files, and you use 18 MB/);
+  assert.match(
+    body.message,
+    /free plan holds 20 MB of files\. You use 18 MB, and this import does not fit/,
+  );
   assert.equal(
     (await f.call("/api/files", "PUT", new Uint8Array(10 * 1024 * 1024 + 1), f.cookie)).status,
     413,

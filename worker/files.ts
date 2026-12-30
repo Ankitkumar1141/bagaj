@@ -123,7 +123,7 @@ export async function saveFile(
   throw new DomainError(
     409,
     "limit_reached",
-    `Nothing was imported. Your ${plan} plan holds ${mb(limit)} MB of files, and you use ${mb(used!.size)} MB. Files of earlier versions count. Leave a skill out or delete one.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
+    `Nothing was imported. Your ${plan} plan holds ${mb(limit)} MB of files. You use ${mb(used!.size)} MB, and this import does not fit in what is left. Files of earlier versions count. Leave a skill out or delete one.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
   );
 }
 
