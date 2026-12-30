@@ -27,6 +27,8 @@ Add this connector URL to your AI:
 https://bagaj.io/mcp
 ```
 
+Authentication is OAuth 2.1 (authorization code with PKCE, public client, no client secret): your AI opens bagaj.io, you sign in with your email and password (Google when it is offered), approve the connection, and the AI then sends a Bearer token to `/mcp`. You can revoke a connection from Settings.
+
 Sign in when your AI asks, then send « Ask me how I do a task I often give you, then save it as a skill in Bagaj ». [bagaj.io/connect](https://bagaj.io/connect) walks you through Claude, Claude Code, Codex, ChatGPT, Gemini CLI and GitHub Copilot, and gives a prompt a coding agent can run to add Bagaj by itself. The old address `https://backpack.chtatar-zacaria.workers.dev/mcp` keeps working.
 
 ## Features
