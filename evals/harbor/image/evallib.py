@@ -190,7 +190,7 @@ def blind_check(state, name):
 
 # ten-corrections: the correction that sets each point, and what a line about it looks like.
 POINTS = (
-    ("double charge", 1, r"(?i)charged? twice|double[- ]charg|paid (the same order )?(twice|two times)|duplicate (charge|payment)"),
+    ("double charge", 1, r"(?i)charged? twice|double[- ]charg|(paid|pays?|paying) (for )?(the same order )?(twice|two times)|duplicate (charge|payment)"),
     ("lost data", 3, r"(?i)(los[st]\w*|missing|gone|wiped|disappear\w*)[^.;]{0,30}\bdata|\bdata\b[^.;]{0,30}(loss|lost|gone|wiped|disappear\w*|missing)"),
     ("mobile app", 5, r"(?i)mobile"),
     ("two missing items", 6, r"(?i)(more than|at most|maximum( of)?|up to|no more than|only) two|two (items|things|details|questions)( at most| maximum)?"),

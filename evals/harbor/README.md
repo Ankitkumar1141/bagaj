@@ -253,6 +253,22 @@ The sentence that asks for a new conversation was then reworded, because Claude 
 - The first ten-corrections run of Codex kept several rules about one point. It passed on the shipped text. One run each: this can be chance.
 - One trial per cell, a small sample. Runs that stopped before the agent started (slow downloads, server not up in time) are not counted. The other tasks, Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
 
+## Pass 11: a skill with a script and a template (30 December 2026)
+
+`get_skill` lists the files of a skill, `get_skill_files` reads them or gives a link to the folder. The label code of `skill-files` is a hash: only a run of the script gives it.
+
+| harness (model) | skill-files | agent-by-name, support-procedure, skill-state, correction-test | ten-corrections | three skill checks |
+|---|---|---|---|---|
+| Claude Code 2.1.358 (Sonnet 5.6) | 3/3 | 4/4 | 1/1 | 3/3 |
+| Codex 0.180.0 (gpt-6.1-terra) | 3/3 | 4/4 | 5/8 | 3/3 |
+| Codex, version before the files | - | - | 6/8 | - |
+
+- One of the three skill-files runs of each harness used a first wording of the instructions.
+- In an interactive Claude Code, where the skill loads natively, 4 sessions out of 4 wrote the right label. Claude Code puts no file on disk: it read them at their `skill://` address or through `get_skill_files`, then ran the script. In the first session the link was out of reach (local port) and it ran a copy it had typed.
+- ten-corrections: in 3 runs out of 8, and in 1 out of 8 with the version before, Codex gave the right answer to the third correction (lost data) without saving the rule. The other failed run of the version before is a false alarm. Too few runs to tell the two versions apart; the weakness was there before.
+- The grader refused a right rule, « a customer pays twice for the same order ». It now accepts it, and the 16 Codex runs above are scored with the corrected grader.
+- Small sample. ChatGPT, the Claude app, Copilot CLI and Gemini CLI were not run. The other tasks were not run.
+
 ## Does the MCP need to ship a skill along?
 
 No. Measured on the failing cells (create-voice, channel-feedback):

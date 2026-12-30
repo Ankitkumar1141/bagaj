@@ -508,6 +508,7 @@ tidy = tidy.replace("Write it in English. List at most two items on the Missing 
 save(skills, "support-triage", tidy, "x")
 good = {"skills": skills, "calls": [call("skill_cleanup", 1, step="offer")], "tests": [{**case, "results": {}}] * 8, "answer": ""}
 expect(task, "good", good, 1)
+v = copy.deepcopy(good); save(v["skills"], "support-triage", tidy.replace("the customer was charged twice", "a customer pays twice for the same order"), "x"); expect(task, "double charge in other words", v, 1)
 def rewrite(edit):
     return lambda s: save(s["skills"], "support-triage", edit(tidy), "x")
 for name, change in (
