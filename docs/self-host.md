@@ -97,7 +97,7 @@ Database changes are applied at start.
 
 ## Install on Cloudflare
 
-Bagaj also runs on one Cloudflare Worker with a D1 database, which gives it an HTTPS address. The free Workers plan is enough to start.
+Bagaj also runs on one Cloudflare Worker with a D1 database, which gives it an HTTPS address. The free Workers plan is enough to start; it stops a database at 500 MB, files of the skills included.
 
 1. Install Node.js 22.12 or later, then get the code:
 

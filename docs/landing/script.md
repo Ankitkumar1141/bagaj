@@ -206,7 +206,7 @@ _Builder result, 2 Dec 2026 (Copilot CLI 1.0.119): the command writes `~/.copilo
 
 Section title: Your skills stay readable
 
-One sentence: Each skill is a plain `SKILL.md` file in the open Agent Skills format. Read it, edit it or delete it on bagaj.io.
+One sentence: Each skill is a plain `SKILL.md` text in the open Agent Skills format, with its scripts and templates. Read it, edit it or delete it on bagaj.io.
 
 Second line (settings, real options): Choose whether your AI saves changes right away or asks first. Choose whether it may quote short passages from your texts.
 
@@ -235,11 +235,11 @@ Section title: Free for you. Let's talk for your business.
 
 **Personal**: Free
 Your own skills, in every AI you connect.
-25 skills · 150,000 characters
+25 skills · 150,000 characters · 20 MB of files
 Button: Create your account
 
 **Plus**: €4 /month
-100 skills · 1,000,000 characters
+100 skills · 1,000,000 characters · 200 MB of files
 Button: Coming soon (the code switches it to Upgrade)
 
 **Business**: Let's talk

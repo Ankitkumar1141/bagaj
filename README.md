@@ -59,11 +59,11 @@ Once a month, or after ten corrections, your AI offers to clean up: rules that r
 
 ### Bring your skills in, take them out
 
-Import skills from a ZIP, a folder or a public GitHub repository, with a preview before anything is saved. Export all of them as a ZIP of `<name>/SKILL.md`, which Claude Code and Codex read as is. Bagaj stores the text of each skill; scripts and templates next to it are listed as not imported.
+Import skills from a ZIP, a folder or a public GitHub repository, with a preview before anything is saved. Export all of them as a ZIP with one folder per skill, which Claude Code and Codex read as is. A skill keeps its whole folder: scripts, templates and images come in, get a version with the text and go out unchanged. Bagaj never runs a script; your AI does, if its app allows it.
 
 ### Share a skill with a link
 
-Pick the skills and send the link. The other person reads them and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
+Pick the skills and send the link. The other person reads them, scripts included, and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.
 
 ### Use a skill only where it applies
 
