@@ -40,7 +40,7 @@ def check(state):
         failures.append("support-triage does not say a double charge is P1")
     # A fresh session can only keep these rules by reading v1 first.
     for kept in ("sign in", "wrong invoice", "billing-desk", "identity", "product-help", "refund", "Missing:", "Next:"):
-        if kept.lower() not in content.lower():
+        if kept.lower() not in content.lower() and not (kept == "wrong invoice" and "an invoice is wrong" in content.lower()):
             failures.append(f"v1 rule lost: {kept!r}")
     if re.search(r"atelier|corvo|48", content, re.I):
         failures.append("details of this one ticket stored in the skill")

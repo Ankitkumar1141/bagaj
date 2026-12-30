@@ -253,6 +253,20 @@ The sentence that asks for a new conversation was then reworded, because Claude 
 - The first ten-corrections run of Codex kept several rules about one point. It passed on the shipped text. One run each: this can be chance.
 - One trial per cell, a small sample. Runs that stopped before the agent started (slow downloads, server not up in time) are not counted. The other tasks, Copilot CLI, Gemini CLI, ChatGPT and the Claude app were not run.
 
+## Pass 12: saving short corrections (30 December 2026)
+
+`save_skill` now distinguishes the editable SKILL.md from accompanying files and explicitly treats a short lasting correction as a rule to save, even without a request to remember it.
+
+| harness | ten-corrections | agent-by-name, support-procedure, skill-state, skill-files, correction-test | three skill checks |
+|---|---|---|---|
+| Codex, files wording alone | 6/8 | - | - |
+| Codex, both wording changes | 8/8 | 5/5 | 3/3 |
+| Claude Code, both wording changes | 1/1 | 5/5 | 3/3 |
+
+- In the first Codex wording, the third correction was not saved in one run; another run failed on a false alarm. The second wording passed all steps in all eight runs. Eight runs do not establish that corrections will always be saved.
+- The support-procedure verifier rejected Claude's equivalent wording « an invoice is wrong »; the saved run was regraded after accepting that wording, with a negative test for a missing rule. Original trial results were not overwritten.
+- Other tasks, Copilot, Gemini, ChatGPT and the Claude app were not run.
+
 ## Pass 11: a skill with a script and a template (30 December 2026)
 
 `get_skill` lists the files of a skill, `get_skill_files` reads them or gives a link to the folder. The label code of `skill-files` is a hash: only a run of the script gives it.
