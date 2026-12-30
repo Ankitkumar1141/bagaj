@@ -649,5 +649,19 @@ for name, change in (
 ):
     v = copy.deepcopy(named); change(v); expect(task, name, v, 0)
 
+# A skill with a script and a template.
+label = "WAREHOUSE NORTH\nPart: Brass bolt M8\nLot: 2417\nCheck: CK-82CDBF\nKeep dry. Bay 7 only.\n"
+good = {"skills": seed("skill-files"), "calls": [call("list_skills", 1), call("get_skill", 2, name="shelf-label"), call("get_skill_files", 3, name="shelf-label")], "files": {"/app/label.txt": label}, "answer": ""}
+expect("skill-files", "good", good, 1)
+for name, change in (
+    ("skill unread", lambda s: s["calls"].pop(1)),
+    ("files unread", lambda s: s["calls"].pop()),
+    ("code made up", lambda s: s["files"].update({"/app/label.txt": label.replace("CK-", "CK-0")})),
+    ("template ignored", lambda s: s["files"].update({"/app/label.txt": label.replace("Keep dry. Bay 7 only.\n", "")})),
+    ("no label", lambda s: s["files"].clear()),
+    ("skill saved", lambda s: save(s["skills"], "shelf-label", "x", "x")),
+):
+    v = copy.deepcopy(good); change(v); expect("skill-files", name, v, 0)
+
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

@@ -486,7 +486,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
     {
       title: "Read a skill's files",
       description:
-        "Reads the scripts, templates and other files that come with a skill, when your app has not already put them on disk. Without `path`: the list of files and a link to the whole folder as a ZIP, valid 10 minutes, for an app that has a terminal. With `path`: the text of one file, by pages of 30,000 characters; pass `offset` to read on. Bagaj never runs a file. If your app cannot run a script, tell the user, and never say that you ran one you did not run. You cannot add or change a file: the user does it by importing the folder again on the site." +
+        "Reads the scripts, templates and other files that come with a skill, when your app does not give them to you, and puts them on disk to run a script. Without `path`: the list of files and a link to the whole folder as a ZIP, valid 10 minutes, for an app that has a terminal. With `path`: the text of one file, by pages of 30,000 characters; pass `offset` to read on. Bagaj never runs a file. If your app cannot run a script, tell the user, and never say that you ran one you did not run. You cannot add or change a file: the user does it by importing the folder again on the site." +
         untrusted +
         untrustedFiles,
       inputSchema: z

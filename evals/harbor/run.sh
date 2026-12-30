@@ -15,7 +15,7 @@ agent=$1 job=$2
 shift 2
 tasks=("$@")
 if [ ${#tasks[@]} -eq 0 ]; then
-  tasks=(create-voice write-post feedback-new-version channel-feedback excerpts-off support-procedure skill-cleanup skill-state correction-test ten-corrections)
+  tasks=(create-voice write-post feedback-new-version channel-feedback excerpts-off support-procedure skill-cleanup skill-state skill-files correction-test ten-corrections)
   case "$agent" in claude-code|codex) tasks+=(agent-by-name);; esac
 fi
 extra=()

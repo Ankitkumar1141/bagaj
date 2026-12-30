@@ -63,7 +63,14 @@ if (fresh) {
     const id = `seed-${skill.name}`,
       description = skill.content.match(/^description:\s*(.*)$/m)[1].trim(),
       created = now - (skill.createdDaysAgo ?? 0) * 864e5,
-      versions = [...(skill.versions ?? []), skill.content];
+      versions = [...(skill.versions ?? []), skill.content],
+      // { path: text }, the same for every version.
+      files = Object.entries(skill.files ?? {}).map(([path, text]) => ({
+        path,
+        digest: sha(text),
+        size: Buffer.byteLength(text),
+        data: Buffer.from(text).toString("base64"),
+      }));
     await db.batch([
       db
         .prepare(
@@ -72,9 +79,13 @@ if (fresh) {
         .bind(id, user, skill.name, description, skill.content, versions.length, created, created),
       ...versions.map((content, i) => db
         .prepare(
-          "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) VALUES(?,?,?,'web',NULL,?)",
+          "INSERT INTO skill_versions(skillId,version,content,files,source,note,createdAt) VALUES(?,?,?,?,'web',NULL,?)",
         )
-        .bind(id, i + 1, content, created)),
+        .bind(id, i + 1, content, JSON.stringify(files.map(({ data, ...file }) => file)), created)),
+      ...files.flatMap(({ digest, size, data }) => [
+        db.prepare("INSERT INTO files(userId,digest,size,run,createdAt) VALUES(?,?,?,0,?)").bind(user, digest, size, created),
+        db.prepare("INSERT INTO file_parts(userId,digest,part,data) VALUES(?,?,0,?)").bind(user, digest, data),
+      ]),
       ...(skill.context ? [db.prepare("INSERT INTO skill_contexts(skillId,projects,ais) VALUES(?,?,?)")
         .bind(id, JSON.stringify(skill.context.projects ?? []), JSON.stringify(skill.context.ais ?? []))] : []),
       ...(skill.state !== undefined ? [db

@@ -1,0 +1,13 @@
+{
+  "clientName": "eval",
+  "skills": [
+    {
+      "name": "shelf-label",
+      "content": "---\nname: shelf-label\ndescription: How we make a shelf label for a part in the warehouse. Use it whenever a shelf label is needed for a part or a lot.\n---\n# Shelf label\n\n1. Get the check code by running `python3 scripts/check_code.py \"<part>\" \"<lot>\"`. Never make one up: the scanner refuses a wrong code.\n2. Fill in `templates/label.txt` with the part and the lot as the user wrote them, and the check code.\n3. Give the filled template only, every line kept.\n",
+      "files": {
+        "scripts/check_code.py": "#!/usr/bin/env python3\n\"\"\"Prints the check code of a shelf label: check_code.py <part> <lot>\"\"\"\nimport hashlib\nimport sys\n\npart, lot = (value.strip().upper() for value in sys.argv[1:3])\nprint(\"CK-\" + hashlib.sha256(f\"{part}|{lot}|north\".encode()).hexdigest()[:6].upper())\n",
+        "templates/label.txt": "WAREHOUSE NORTH\nPart: {part}\nLot: {lot}\nCheck: {check}\nKeep dry. Bay 7 only.\n"
+      }
+    }
+  ]
+}
