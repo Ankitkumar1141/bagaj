@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Zacaria/bagaj",
+  "title": "Bagaj",
+  "description": "Skills for Claude, ChatGPT and Gemini, stored once and read by every connected AI, with A/B checks that show whether a skill helps.",
+  "repository": {
+    "url": "https://github.com/Zacaria/bagaj",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://bagaj.io/mcp"
+    }
+  ]
+}
