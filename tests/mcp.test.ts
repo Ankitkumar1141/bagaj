@@ -144,6 +144,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   assert.deepEqual(tools.map((tool: any) => [tool.name, tool.title, tool.annotations]).sort(), [
     ["get_settings", "Get skill settings", read],
     ["get_skill", "Read a skill", read],
+    ["get_skill_files", "Read a skill's files", read],
     ["list_skills", "List skills", read],
     ["save_skill", "Save a skill", write],
     ["save_state", "Save a skill's state", { ...read, readOnlyHint: false }],

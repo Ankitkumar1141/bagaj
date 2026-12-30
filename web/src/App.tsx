@@ -49,6 +49,7 @@ import { DiffView } from "@/components/DiffView";
 import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
 import { ChecksBadge, SkillChecksTab } from "@/components/SkillChecks";
 import { SkillContext } from "@/components/SkillContext";
+import { FileChanges, megabytes, SkillFilesTab } from "@/components/SkillFiles";
 import { ErrorLine } from "@/components/ErrorLine";
 import { ImportPage } from "@/ImportPage";
 import { SharePage } from "@/SharePage";
@@ -445,7 +446,7 @@ function Skills() {
       // Some browsers read the file after click() returns.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setExported(
-        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the current text of each skill, not its state, history, checks, tests or image.`,
+        `Exported ${count} ${count === 1 ? "skill" : "skills"}. Unzip the file into ~/.claude/skills for Claude Code or ~/.agents/skills for Codex. It holds the text and files of each skill, not its state, history, checks, tests or image.`,
       );
     } catch (e) {
       setError(e instanceof TypeError ? "Bagaj could not be reached. Try again." : message(e));
@@ -876,10 +877,13 @@ function SkillDetail() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const tab =
-    requestedTab === "state" || requestedTab === "checks" || requestedTab === "history"
+    requestedTab === "files" ||
+    requestedTab === "state" ||
+    requestedTab === "checks" ||
+    requestedTab === "history"
       ? requestedTab
       : "write";
-  function setTab(next: "write" | "state" | "checks" | "history") {
+  function setTab(next: "write" | "files" | "state" | "checks" | "history") {
     const params = new URLSearchParams(searchParams);
     if (next === "write") params.delete("tab");
     else params.set("tab", next);
@@ -894,6 +898,12 @@ function SkillDetail() {
   const [selected, setSelected] = useState<Version | null>(null);
   const [full, setFull] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [restored, setRestored] = useState<{
+    name: string;
+    from: number;
+    as: number;
+    before: number;
+  } | null>(null);
   const [checksData, setChecksData] = useState<SkillChecks | null>(null);
   const [checksError, setChecksError] = useState("");
   const [checksRetry, setChecksRetry] = useState(0);
@@ -969,11 +979,34 @@ function SkillDetail() {
     setResult(null);
     try {
       const r = await api.saveSkill(name, content, note);
-      setSkill(r.skill);
+      // Saving a text keeps the files.
+      setSkill({ ...skill!, ...r.skill });
+      setRestored(null);
       if (r.changed) setChecksData(null);
       setContent(r.skill.content);
       setNote("");
       setResult({ diff: r.diff, text: r.changed ? `Saved as v${r.version}` : "No change" });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function restore(version: number) {
+    const before = skill!.version,
+      untouched = content === skill!.content;
+    setBusy(true);
+    setError("");
+    setResult(null);
+    setRestored(null);
+    try {
+      const r = await api.restoreSkill(name, version);
+      const { skill: next } = await api.skill(name);
+      setSkill(next);
+      // An unsaved draft stays in the editor.
+      if (untouched) setContent(next.content);
+      if (r.changed) setChecksData(null);
+      setRestored({ name, from: version, as: r.version, before: r.changed ? before : 0 });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -1022,8 +1055,8 @@ function SkillDetail() {
             <AlertDialog.Content className="dialog">
               <AlertDialog.Title>Delete {skill.name}?</AlertDialog.Title>
               <AlertDialog.Description>
-                This permanently deletes the skill, all its versions, its state, its checks, its
-                tests and its image.
+                This permanently deletes the skill, all its versions, its files, its state, its
+                checks, its tests and its image.
               </AlertDialog.Description>
               <ErrorLine error={error} />
               <div className="dialog-actions">
@@ -1053,7 +1086,7 @@ function SkillDetail() {
       </div>
       <SkillContext key={name} name={name} />
       <div className="tab-row main-tabs" role="tablist" aria-label="Skill sections">
-        {(["write", "state", "checks", "history"] as const).map((item, index, tabs) => (
+        {(["write", "files", "state", "checks", "history"] as const).map((item, index, tabs) => (
           <button
             key={item}
             id={`skill-tab-${item}`}
@@ -1103,6 +1136,11 @@ function SkillDetail() {
           }}
         />
       </div>
+      {tab === "files" && (
+        <div role="tabpanel" id="skill-panel-files" aria-labelledby="skill-tab-files">
+          <SkillFilesTab key={name} skill={skill} />
+        </div>
+      )}
       {tab === "checks" && (
         <div role="tabpanel" id="skill-panel-checks" aria-labelledby="skill-tab-checks">
           <SkillChecksTab
@@ -1164,67 +1202,91 @@ function SkillDetail() {
           )}
         </div>
       ) : tab === "history" ? (
-        <div
-          className="history-grid"
-          role="tabpanel"
-          id="skill-panel-history"
-          aria-labelledby="skill-tab-history"
-        >
-          <div className="version-list">
-            {historyLoading && (
-              <div
-                aria-busy="true"
-                aria-label="Loading history"
-                role="status"
-                className="history-skeleton"
-              >
-                <span className="skeleton skeleton-line" />
-                <span className="skeleton skeleton-line" />
-                <span className="skeleton skeleton-line short" />
-              </div>
-            )}
-            {!historyLoading &&
-              versions.map((v) => (
-                <button
-                  className={`version-item ${selected?.version === v.version ? "selected" : ""}`}
-                  key={v.version}
-                  onClick={() => {
-                    setError("");
-                    setFull(false);
-                    api
-                      .version(name, v.version)
-                      .then((r) => setSelected(r.version))
-                      .catch((e) => setError(message(e)));
-                  }}
+        <div role="tabpanel" id="skill-panel-history" aria-labelledby="skill-tab-history">
+          {restored?.name === name && (
+            <div className="saved restored" role="status">
+              <Check size={16} />{" "}
+              {restored.before
+                ? `Restored v${restored.from} as v${restored.as}`
+                : `v${restored.from} is the same as the current version`}
+              {restored.before > 0 && restored.as === skill.version && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void restore(restored.before)}
                 >
-                  <div>
-                    <strong>v{v.version}</strong>{" "}
-                    <Badge>{v.source === "mcp" ? "from your AI" : "edited here"}</Badge>
-                  </div>
-                  {v.note && <p>{v.note}</p>}
-                  <span className="meta">{relative(v.createdAt)}</span>
-                </button>
-              ))}
-          </div>
-          <div className="history-detail">
-            {!historyLoading && selected && (
-              <>
-                <div className="history-toolbar">
-                  <div>
-                    <strong>Version {selected.version}</strong>
-                    <p className="meta">{relative(selected.createdAt)}</p>
-                  </div>
-                  <Button variant="secondary" onClick={() => setFull(!full)}>
-                    {full ? "Show diff" : "Full text"}
-                  </Button>
+                  Undo
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="history-grid">
+            <div className="version-list">
+              {historyLoading && (
+                <div
+                  aria-busy="true"
+                  aria-label="Loading history"
+                  role="status"
+                  className="history-skeleton"
+                >
+                  <span className="skeleton skeleton-line" />
+                  <span className="skeleton skeleton-line" />
+                  <span className="skeleton skeleton-line short" />
                 </div>
-                {full ? (
-                  <pre className="full-text">{selected.content}</pre>
-                ) : (
-                  <DiffView diff={selected.diff} />
-                )}
-              </>
-            )}
+              )}
+              {!historyLoading &&
+                versions.map((v) => (
+                  <button
+                    className={`version-item ${selected?.version === v.version ? "selected" : ""}`}
+                    key={v.version}
+                    onClick={() => {
+                      setError("");
+                      setFull(false);
+                      api
+                        .version(name, v.version)
+                        .then((r) => setSelected(r.version))
+                        .catch((e) => setError(message(e)));
+                    }}
+                  >
+                    <div>
+                      <strong>v{v.version}</strong>{" "}
+                      <Badge>{v.source === "mcp" ? "from your AI" : "edited here"}</Badge>
+                    </div>
+                    {v.note && <p>{v.note}</p>}
+                    <span className="meta">{relative(v.createdAt)}</span>
+                  </button>
+                ))}
+            </div>
+            <div className="history-detail">
+              {!historyLoading && selected && (
+                <>
+                  <div className="history-toolbar">
+                    <div>
+                      <strong>Version {selected.version}</strong>
+                      <p className="meta">{relative(selected.createdAt)}</p>
+                    </div>
+                    <div className="history-actions">
+                      <Button variant="secondary" onClick={() => setFull(!full)}>
+                        {full ? "Show diff" : "Full text"}
+                      </Button>
+                      {selected.version !== skill.version && (
+                        <Button disabled={busy} onClick={() => void restore(selected.version)}>
+                          {busy ? "Restoring…" : "Restore this version"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {full ? (
+                    <pre className="full-text">{selected.content}</pre>
+                  ) : /^@@/m.test(selected.diff) ? (
+                    <DiffView diff={selected.diff} />
+                  ) : (
+                    <p className="muted">Same text.</p>
+                  )}
+                  <FileChanges changes={selected.fileChanges} />
+                </>
+              )}
+            </div>
           </div>
         </div>
       ) : null}
@@ -1326,7 +1388,9 @@ function AdminPage() {
         <div>
           <div className="eyebrow">Admin</div>
           <h1>Unlimited plan</h1>
-          <p className="muted">These verified addresses have no limit on skills or characters.</p>
+          <p className="muted">
+            These verified addresses have no limit on skills, characters or files.
+          </p>
         </div>
       </div>
       <Card className="connect-card admin-card">
@@ -1515,30 +1579,37 @@ function SettingsPage() {
           <>
             <p>
               {selfHosted
-                ? "No limit on skills or characters."
+                ? "No limit on skills, characters or files."
                 : usage.plan === "free"
                   ? "Free plan"
                   : usage.plan === "unlimited"
-                    ? "Unlimited plan · no limit on skills or characters"
+                    ? "No limit on skills, characters or files."
                     : usage.billing.cancelAtPeriodEnd
                       ? `Plus ends on ${date(usage.billing.currentPeriodEnd)}`
                       : `Plus plan · renews on ${date(usage.billing.currentPeriodEnd)}`}
             </p>
             <div className="plan-usage">
-              {(["skills", "characters"] as const).map((key) => (
+              {(["skills", "characters", "files"] as const).map((key) => (
                 <div key={key}>
                   <div className="plan-row">
-                    <span>{key === "skills" ? "Skills" : "Characters"}</span>
+                    <span>{key[0].toUpperCase() + key.slice(1)}</span>
                     <span>
-                      {usage[key].toLocaleString("en-US")} /{" "}
-                      {usage.limits[key]?.toLocaleString("en-US") ?? "Unlimited"}
+                      {key === "files"
+                        ? `${megabytes(usage.files)} MB`
+                        : usage[key].toLocaleString("en-US")}{" "}
+                      /{" "}
+                      {usage.limits[key] === null
+                        ? "Unlimited"
+                        : key === "files"
+                          ? `${megabytes(usage.limits.files!)} MB`
+                          : usage.limits[key]!.toLocaleString("en-US")}
                     </span>
                   </div>
                   {usage.limits[key] !== null && (
                     <div className="plan-bar">
                       <div
                         style={{
-                          width: `${Math.min(100, (usage[key] / usage.limits[key]) * 100)}%`,
+                          width: `${Math.min(100, (usage[key] / usage.limits[key]!) * 100)}%`,
                         }}
                       />
                     </div>
@@ -1556,7 +1627,9 @@ function SettingsPage() {
           (usage.plan === "free" ? (
             usage.billing.enabled ? (
               <>
-                <p className="muted">100 skills and 1,000,000 characters. Cancel any time.</p>
+                <p className="muted">
+                  100 skills, 1,000,000 characters and 200 MB of files. Cancel any time.
+                </p>
                 <Button disabled={busy} onClick={() => void billing("checkout")}>
                   Upgrade to Plus — €4/month
                 </Button>

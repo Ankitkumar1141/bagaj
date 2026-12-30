@@ -11,7 +11,15 @@ export type Share = {
   createdAt: number;
   skills: { name: string; version: number }[];
 };
-export type SharedSkill = { name: string; description: string; content: string };
+/** `run`: its first bytes say that a computer can run it. */
+export type SkillFile = { path: string; digest: string; size: number; run?: true };
+export type FileChange = { path: string; change: "added" | "removed" | "changed" };
+export type SharedSkill = {
+  name: string;
+  description: string;
+  content: string;
+  files: SkillFile[];
+};
 export type User = { id: string; email: string; name: string; admin?: boolean };
 export type Grant = { email: string; createdAt: number };
 export type Skill = {
@@ -20,6 +28,7 @@ export type Skill = {
   content: string;
   version: number;
   updatedAt: number;
+  files: SkillFile[];
 };
 export type SkillState = {
   enabled: boolean;
@@ -53,14 +62,19 @@ export type SkillChecks = {
   checks: SkillCheck[];
   tests: SkillTest[];
 };
-export type SkillSummary = Omit<Skill, "content"> & { image: number | null };
+export type SkillSummary = Omit<Skill, "content" | "files"> & { image: number | null };
 export type VersionSummary = {
   version: number;
   source: "mcp" | "web";
   note: string | null;
   createdAt: number;
 };
-export type Version = VersionSummary & { content: string; diff: string };
+export type Version = VersionSummary & {
+  content: string;
+  diff: string;
+  files: SkillFile[];
+  fileChanges: FileChange[];
+};
 export type Settings = {
   updateMode: "auto" | "confirm";
   excerpts: boolean;
@@ -70,8 +84,10 @@ export type Usage = {
   plan: "free" | "plus" | "unlimited";
   skills: number;
   characters: number;
+  /** Bytes. */
+  files: number;
   /** null = no limit (unlimited plan). */
-  limits: { skills: number | null; characters: number | null };
+  limits: { skills: number | null; characters: number | null; files: number | null };
   billing: {
     enabled: boolean;
     status: string | null;
@@ -154,12 +170,31 @@ async function request<T>(
   if (!response.ok) throw await failure(response);
   return (await response.json().catch(() => ({}))) as T;
 }
+async function bytes(path: string) {
+  const response = await fetch(path, { credentials: "include" });
+  if (!response.ok) throw await failure(response);
+  return new Uint8Array(await response.arrayBuffer());
+}
 const skillPath = (name: string) => `/api/skills/${encodeURIComponent(name)}`;
 export const imageUrl = (name: string, version: number) => `${skillPath(name)}/image?v=${version}`;
 export const api = {
-  previewImport: (texts: string[]) =>
-    request<{ items: ImportItem[] }>("/api/import/preview", "POST", { texts }),
-  importSkills: (skills: { name: string; content: string; version: number }[], note?: string) =>
+  previewImport: (skills: { content: string; files: Pick<SkillFile, "path" | "digest">[] }[]) =>
+    request<{ items: ImportItem[] }>("/api/import/preview", "POST", { skills }),
+  uploadFile: (file: Uint8Array) =>
+    request<{ digest: string; size: number }>(
+      "/api/files",
+      "PUT",
+      new Blob([file as BlobPart], { type: "application/octet-stream" }),
+    ),
+  importSkills: (
+    skills: {
+      name: string;
+      content: string;
+      version: number;
+      files: Pick<SkillFile, "path" | "digest">[];
+    }[],
+    note?: string,
+  ) =>
     request<{ created: number; updated: number }>("/api/import", "POST", {
       skills,
       ...(note === undefined ? {} : { note }),
@@ -176,6 +211,18 @@ export const api = {
     request<{ ok: true }>(`/api/shares/${encodeURIComponent(token)}`, "DELETE"),
   shared: (token: string) =>
     request<{ skills: SharedSkill[] }>(`/api/shared/${encodeURIComponent(token)}`),
+  sharedFile: (token: string, skill: string, path: string) =>
+    bytes(`/api/shared/${encodeURIComponent(token)}/files?${new URLSearchParams({ skill, path })}`),
+  skillFile: (name: string, path: string, version?: number) =>
+    bytes(
+      `${skillPath(name)}/files?${new URLSearchParams({ path, ...(version ? { version: String(version) } : {}) })}`,
+    ),
+  restoreSkill: (name: string, version: number) =>
+    request<{ skill: Skill; changed: boolean; version: number; diff: string }>(
+      `${skillPath(name)}/restore`,
+      "POST",
+      { version },
+    ),
   me: () => request<{ user: User }>("/api/me"),
   grants: () => request<{ grants: Grant[] }>("/api/admin/grants"),
   addGrant: (email: string) => request<{ grant: Grant }>("/api/admin/grants", "POST", { email }),

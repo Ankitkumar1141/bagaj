@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
-import { createSign, generateKeyPairSync } from "node:crypto";
+import { createHash, createSign, generateKeyPairSync } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import type { TestContext } from "node:test";
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
 import worker from "../worker/index";
 
 export const origin = "http://localhost:8787";
@@ -60,7 +65,9 @@ export async function fixture(t: TestContext, extraEnv: Record<string, string> =
           ...(cookie ? { cookie } : {}),
           ...extra,
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined
+          ? {}
+          : { body: body instanceof Uint8Array ? (body as BodyInit) : JSON.stringify(body) }),
       }),
       env,
     );
@@ -77,7 +84,99 @@ export async function fixture(t: TestContext, extraEnv: Record<string, string> =
       .map((s) => s.split(";")[0])
       .join("; ");
   }
-  return { DB, env, call, account };
+  /** Sends the files of a folder, then gives what an import says about them. */
+  async function upload(cookie: string, files: Record<string, Uint8Array | string>) {
+    const list = [];
+    for (const [path, body] of Object.entries(files)) {
+      const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
+      const r = await call("/api/files", "PUT", bytes, cookie);
+      assert.equal(r.status, 200, await r.clone().text());
+      list.push({ path, digest: ((await r.json()) as { digest: string }).digest });
+    }
+    return list;
+  }
+  return { DB, env, call, account, upload };
+}
+
+export async function token(
+  f: Awaited<ReturnType<typeof fixture>>,
+  cookie: string,
+  clientName = "Test",
+) {
+  const redirect_uri = "https://client.example/callback",
+    verifier = "x".repeat(43);
+  const client: any = await (
+    await f.call("/oauth/register", "POST", {
+      client_name: clientName,
+      redirect_uris: [redirect_uri],
+    })
+  ).json();
+  const p = {
+    client_id: client.client_id,
+    redirect_uri,
+    response_type: "code",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+    state: "test",
+    resource: origin + "/mcp",
+  };
+  const { user }: any = await (await f.call("/api/me", "GET", undefined, cookie)).json();
+  const approval = await f.call(
+    "/api/oauth/approve",
+    "POST",
+    { ...p, expectedUserId: user.id },
+    cookie,
+  );
+  assert.equal(approval.status, 200, await approval.clone().text());
+  const { redirect }: any = await approval.json();
+  const response = await f.call("/oauth/token", "POST", {
+    grant_type: "authorization_code",
+    client_id: client.client_id,
+    redirect_uri,
+    code: new URL(redirect).searchParams.get("code"),
+    code_verifier: verifier,
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  return { clientId: client.client_id, ...((await response.json()) as any) };
+}
+
+export function rpc(
+  f: Awaited<ReturnType<typeof fixture>>,
+  access: string,
+  method: string,
+  params: Record<string, unknown> = {},
+) {
+  const name =
+    typeof params.name === "string"
+      ? params.name
+      : typeof params.uri === "string"
+        ? params.uri
+        : "";
+  return f.call(
+    "/mcp",
+    "POST",
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          [PROTOCOL_VERSION_META_KEY]: "2026-07-28",
+          [CLIENT_INFO_META_KEY]: { name: "test", version: "1" },
+          [CLIENT_CAPABILITIES_META_KEY]: {},
+        },
+      },
+    },
+    undefined,
+    {
+      authorization: `Bearer ${access}`,
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": method,
+      ...(name ? { "mcp-name": name } : {}),
+    },
+  );
 }
 
 export async function googleSignIn(

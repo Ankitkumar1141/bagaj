@@ -30,7 +30,7 @@ const firstMessages = [
   { before: "Once the skill is saved, open a new conversation and send", text: checkPrompt },
 ];
 // Pricing copy: docs/landing/script.md section 4b. Limits decided by Zacaria (2 Dec 2026);
-// only the current version of each skill counts. Add a plan or a limits line here, the cards follow.
+// skills and characters count in their current version, files in every version kept. Add a plan or a limits line here, the cards follow.
 type Plan = {
   name: string;
   price: string;
@@ -45,14 +45,14 @@ const plans: Plan[] = [
     name: "Personal",
     price: "Free",
     line: "Your own skills, in every AI you connect.",
-    limits: "25 skills · 150,000 characters",
+    limits: "25 skills · 150,000 characters · 20 MB of files",
     action: { label: "Create your account", create: true },
   },
   {
     name: "Plus",
     price: "€4",
     per: "/month",
-    limits: "100 skills · 1,000,000 characters",
+    limits: "100 skills · 1,000,000 characters · 200 MB of files",
     action: { label: "Coming soon", soon: true },
   },
   {
@@ -65,7 +65,8 @@ const plans: Plan[] = [
     },
   },
 ];
-const pricingNote = "Only the current version of each skill counts. Version history is free.";
+const pricingNote =
+  "Skills and characters count in their current version only. Files count for every version you keep.";
 const selfHostNote = "Free and unlimited on your own server.";
 type Mode = "up" | "in";
 
@@ -362,8 +363,8 @@ export function Landing({
               Your skills stay <em>readable</em>
             </h2>
             <p>
-              Each skill is a plain <code>SKILL.md</code> file in the open Agent Skills format. Read
-              it, edit it or delete it on bagaj.io.
+              Each skill is a plain <code>SKILL.md</code> text in the open Agent Skills format, with
+              its scripts and templates. Read it, edit it or delete it on bagaj.io.
             </p>
             <p>
               Choose whether your AI saves changes right away or asks first. Choose whether it may

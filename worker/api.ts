@@ -8,7 +8,9 @@ import { getChecks } from "./checks";
 import { getTests, deleteTest } from "./tests";
 import { consent, validateRequest } from "./oauth";
 import { previewImport, importSkills, exportSkills } from "./import";
-import { createShare, listShares, readShare, revokeShare } from "./shares";
+import { openDownload, readFile, saveFile } from "./files";
+import { MAX_FILE } from "./import-limits";
+import { createShare, listShares, readShare, readSharedFile, revokeShare } from "./shares";
 import {
   DomainError,
   deleteSkill,
@@ -19,6 +21,8 @@ import {
   getVersion,
   listSkills,
   listVersions,
+  missing,
+  restoreSkill,
   saveSkill,
   updateSettings,
 } from "./skills";
@@ -32,6 +36,18 @@ export async function handleApi(
     const url = new URL(request.url),
       path = url.pathname,
       method = request.method;
+    const sharedFile = path.match(/^\/api\/shared\/([^/]+)\/files$/);
+    if (sharedFile && method === "GET") {
+      const file = url.searchParams.get("path");
+      return attachment(
+        await readSharedFile(env.DB, sharedFile[1], url.searchParams.get("skill"), file),
+        file!,
+      );
+    }
+    if (path.startsWith("/api/download/") && method === "GET") {
+      const { name, zip } = await openDownload(env, path.slice("/api/download/".length));
+      return attachment(zip, `${name}.zip`);
+    }
     if (path.startsWith("/api/shared/") && method === "GET")
       return Response.json(await readShare(env.DB, path.slice("/api/shared/".length)));
     if (!user) throw new DomainError(401, "unauthorized", "Please sign in.");
@@ -81,7 +97,7 @@ export async function handleApi(
         throw new DomainError(413, "too_large", "Request body is too large.");
       if (path === "/api/import/preview")
         return Response.json(
-          await previewImport(env.DB, user.id, (await objectBody(request)).texts),
+          await previewImport(env.DB, user.id, (await objectBody(request)).skills),
         );
       if (path === "/api/import") {
         const body = await objectBody(request),
@@ -90,6 +106,13 @@ export async function handleApi(
         if (result.updated) await track(env, "skill_updated", user.id, { detail: "import" });
         return Response.json(result);
       }
+    }
+    if (path === "/api/files" && method === "PUT") {
+      if (Number(request.headers.get("content-length")) > MAX_FILE)
+        throw new DomainError(413, "too_large", "A file must be 10 MB or smaller.");
+      return Response.json(
+        await saveFile(env, user.id, new Uint8Array(await request.arrayBuffer())),
+      );
     }
     if (path === "/api/export" && method === "GET")
       return new Response(await exportSkills(env.DB, user.id), {
@@ -204,6 +227,30 @@ export async function handleApi(
         return Response.json(await saveState(env.DB, user.id, name, data.content, data.revision));
       }
     }
+    const filesMatch = path.match(/^\/api\/skills\/([^/]+)\/files$/);
+    if (filesMatch && method === "GET") {
+      const version = url.searchParams.get("version"),
+        { files } = await getSkill(
+          env.DB,
+          user.id,
+          decodeURIComponent(filesMatch[1]),
+          version === null ? undefined : Number(version),
+        ),
+        file = files.find((f) => f.path === url.searchParams.get("path"));
+      if (!file) return missing();
+      return attachment(await readFile(env.DB, user.id, file), file.path);
+    }
+    const restoreMatch = path.match(/^\/api\/skills\/([^/]+)\/restore$/);
+    if (restoreMatch && method === "POST") {
+      const saved = await restoreSkill(
+        env,
+        user.id,
+        decodeURIComponent(restoreMatch[1]),
+        (await objectBody(request)).version,
+      );
+      if (saved.changed) await track(env, "skill_updated", user.id, { detail: "web" });
+      return Response.json(saved);
+    }
     const match = path.match(/^\/api\/skills\/([^/]+)(?:\/versions(?:\/(\d+))?)?$/);
     if (match) {
       const name = decodeURIComponent(match[1]);
@@ -252,6 +299,19 @@ export async function handleApi(
       { status: 500 },
     );
   }
+}
+/** Never shown as a page: the bytes come from anyone. index.ts adds `nosniff` and `no-store`. */
+function attachment(body: Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array>, path: string) {
+  const name = encodeURIComponent(path.slice(path.lastIndexOf("/") + 1)).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16)}`,
+  );
+  return new Response(body, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": `attachment; filename*=UTF-8''${name}`,
+    },
+  });
 }
 async function objectBody(request: Request): Promise<Record<string, unknown>> {
   const v = await request.json();

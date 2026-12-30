@@ -1,16 +1,42 @@
-import { MAX_FILES, TOO_LARGE, ignored, readCapped, readZip } from "../../../worker/zip";
-import { MAX_SKILLS, MAX_TEXT_BYTES } from "../../../worker/import-limits";
+import { MAX_FILES, ignored, readCapped, readZip, tooLarge } from "../../../worker/zip";
+import { HIDDEN, filePathProblem, pathCollisions, runnable } from "../../../worker/file-paths";
+import {
+  MAX_FILE,
+  MAX_SKILLS,
+  MAX_SKILL_BYTES,
+  MAX_SKILL_FILES,
+  MAX_SOURCE_BYTES,
+  MAX_TEXT_BYTES,
+  MAX_ZIP,
+} from "../../../worker/import-limits";
 
+export type FoundFile = {
+  /** Relative to the skill's folder. */
+  path: string;
+  size: number;
+  digest: string;
+  script: boolean;
+  /** Why the file is left out; null when it is sent. */
+  problem: string | null;
+  read(): Promise<Uint8Array>;
+};
 export type Found = {
   path: string;
   text: string | null;
   problem: string | null;
-  files: string[];
-  secrets: { line: number; kind: "key" | "password" }[];
+  files: FoundFile[];
+  secrets: { line: number; kind: "key" | "password"; file?: string }[];
 };
-type SourceFile = { path: string; size: number; read(): Promise<Uint8Array> };
+type SourceFile = {
+  path: string;
+  size: number;
+  link?: boolean;
+  read(limit: number): Promise<Uint8Array>;
+};
 class SourceError extends Error {}
 const limit = 65536;
+/** Larger files are not searched for keys, passwords or contacts. */
+export const MAX_SCAN = 1024 * 1024;
 const skillPath = (path: string) => /(?:^|\/)skill\.md$/i.test(path);
 const folder = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
@@ -59,10 +85,6 @@ export function findContacts(text: string): { line: number; kind: "email" | "pho
   });
 }
 
-// Not U+200C, U+200D or U+FE00 to U+FE0F: emoji and several scripts need them.
-const HIDDEN =
-  /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
-
 /** The text with its invisible characters written out, for reading only: they can carry instructions. */
 export const visible = (text: string) =>
   text.replace(
@@ -70,15 +92,59 @@ export const visible = (text: string) =>
     (c) => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`,
   );
 
+const SCRIPT =
+  /\.(?:sh|bash|zsh|fish|command|py|rb|pl|php|lua|r|js|mjs|cjs|ts|mts|cts|jsx|tsx|ps1|psm1|bat|cmd|vbs|wsf|applescript|scpt|jar|exe|dll|so|dylib|app|msi|deb|pkg|go|rs|swift|kts|groovy)$/i;
+const RUNNABLE = /(?:^|\/)(?:makefile|dockerfile|justfile|rakefile|gemfile|package\.json)$/i;
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** Whether a computer can run this file, from its name and, when given, its first bytes. */
+export const isScript = (path: string, bytes?: Uint8Array) =>
+  SCRIPT.test(path) || RUNNABLE.test(path) || (!!bytes && runnable(bytes));
+
+/** The scripts among stored files; the server looked at their first bytes (`run`). */
+export const scriptsOf = (files: { path: string; run?: true }[]) =>
+  new Set(files.filter((f) => f.run || isScript(f.path)).map((f) => f.path));
+
+/** 8 at a time; the first failure stops the rest. */
+export async function pool<T>(items: T[], run: (item: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      while (next < items.length)
+        try {
+          await run(items[next++]);
+        } catch (e) {
+          next = items.length;
+          throw e;
+        }
+    }),
+  );
+}
+
+/** The content of a text file; null when it is not one. */
+export function textOf(bytes: Uint8Array) {
+  if (bytes.includes(0)) return null;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+const reason = (e: unknown) => {
+  if (e instanceof SourceError) throw e;
+  return e instanceof Error && e.name === "Error" ? e.message : "This file is corrupted.";
+};
+
 async function readSkill(file: SourceFile): Promise<Pick<Found, "text" | "problem" | "secrets">> {
   const refuse = (problem: string) => ({ text: null, problem, secrets: [] });
-  if (file.size > limit) return refuse(TOO_LARGE);
+  if (file.size > limit) return refuse(tooLarge(limit));
   let bytes: Uint8Array;
   try {
-    bytes = await file.read();
+    bytes = await file.read(limit);
   } catch (e) {
-    if (e instanceof SourceError) throw e;
-    return refuse(e instanceof Error && e.name === "Error" ? e.message : "This file is corrupted.");
+    return refuse(reason(e));
   }
   try {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -87,42 +153,113 @@ async function readSkill(file: SourceFile): Promise<Pick<Found, "text" | "proble
     return refuse("Not a UTF-8 text.");
   }
 }
+const tooMuch = () =>
+  new Error("The files of this source are larger than 100 MB. Import a smaller folder.");
+
+/** The files of one skill, with those that cannot be kept already marked. */
+function judge(sources: { path: string; source: SourceFile }[], textBytes: number) {
+  const taken = pathCollisions();
+  let kept = 0,
+    bytes = textBytes;
+  return sources.map(({ path, source }) => {
+    const problem = source.link
+      ? "Symbolic link."
+      : (filePathProblem(path) ??
+        (!globalThis.crypto?.subtle
+          ? "Files need HTTPS on this copy of Bagaj."
+          : source.size > MAX_FILE
+            ? tooLarge(MAX_FILE)
+            : kept >= MAX_SKILL_FILES
+              ? "A skill holds 512 files at most."
+              : bytes + source.size > MAX_SKILL_BYTES
+                ? "A skill holds 16 MB at most."
+                : taken(path)
+                  ? "Another file has the same name on a Mac or Windows."
+                  : null));
+    if (!problem) {
+      kept++;
+      bytes += source.size;
+    }
+    const file: FoundFile = {
+      path,
+      size: source.size,
+      digest: "",
+      script: isScript(path),
+      problem,
+      read: () => source.read(MAX_FILE),
+    };
+    return file;
+  });
+}
+
 async function collect(files: SourceFile[]): Promise<Found[]> {
-  const skills = files.filter((f) => skillPath(f.path));
+  const skills = files.filter((f) => skillPath(f.path) && !f.link);
   if (!skills.length) throw new Error("No SKILL.md file was found.");
   if (skills.length > MAX_SKILLS)
     throw new Error("This source holds more than 500 skills. Import a smaller folder.");
   // Each other file belongs to the closest skill folder above it.
-  const neighbours = new Map<string, string[]>(skills.map((f) => [folder(f.path), []]));
-  for (const { path } of files) {
-    if (skillPath(path)) continue;
-    let dir = folder(path);
+  const neighbours = new Map<string, { path: string; source: SourceFile }[]>(
+    skills.map((f) => [folder(f.path), []]),
+  );
+  for (const source of files) {
+    if (skillPath(source.path)) continue;
+    let dir = folder(source.path);
     while (dir && !neighbours.has(dir)) dir = folder(dir.slice(0, -1));
-    neighbours.get(dir)?.push(path.slice(dir.length));
+    neighbours.get(dir)?.push({ path: source.path.slice(dir.length), source });
   }
   const found: Found[] = new Array(skills.length);
-  let next = 0,
-    total = 0;
-  async function run() {
-    while (next < skills.length) {
-      const i = next++,
-        read = await readSkill(skills[i]);
-      total += read.text === null ? 0 : new TextEncoder().encode(read.text).length;
-      if (total > MAX_TEXT_BYTES)
-        throw new Error("The skill texts are larger than 5 MB. Import a smaller folder.");
-      found[i] = { path: skills[i].path, files: neighbours.get(folder(skills[i].path))!, ...read };
+  let texts = 0;
+  await pool([...skills.keys()], async (i) => {
+    const read = await readSkill(skills[i]),
+      size = read.text === null ? 0 : new TextEncoder().encode(read.text).length;
+    texts += size;
+    if (texts > MAX_TEXT_BYTES)
+      throw new Error("The skill texts are larger than 5 MB. Import a smaller folder.");
+    const beside = read.text === null ? [] : neighbours.get(folder(skills[i].path))!;
+    found[i] = { path: skills[i].path, files: judge(beside, size), ...read };
+  });
+  const kept = found.flatMap((skill) =>
+    skill.files.filter((file) => !file.problem).map((file) => ({ skill, file })),
+  );
+  if (kept.reduce((n, { file }) => n + file.size, 0) > MAX_SOURCE_BYTES) throw tooMuch();
+  const secrets = new Map<FoundFile, Found["secrets"]>();
+  let total = 0;
+  await pool(kept, async ({ file }) => {
+    let bytes: Uint8Array;
+    try {
+      bytes = await file.read();
+    } catch (e) {
+      file.problem = reason(e);
+      // An archive can declare less than it holds: what was inflated for nothing counts too.
+      total += MAX_FILE;
+      if (total > MAX_SOURCE_BYTES) throw tooMuch();
+      return;
     }
-  }
-  await Promise.all(Array.from({ length: 8 }, run));
+    total += bytes.length;
+    if (total > MAX_SOURCE_BYTES) throw tooMuch();
+    file.size = bytes.length;
+    file.digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource)));
+    file.script = isScript(file.path, bytes);
+    file.read = async () => bytes;
+    const text = bytes.length <= MAX_SCAN ? textOf(bytes) : null;
+    if (text !== null)
+      secrets.set(
+        file,
+        findSecrets(text).map((secret) => ({ ...secret, file: file.path })),
+      );
+  });
+  for (const skill of found)
+    skill.secrets = skill.secrets.concat(skill.files.flatMap((file) => secrets.get(file) ?? []));
   return found;
 }
 export async function readZipFile(file: Blob) {
-  if (file.size > 20 * 1024 * 1024) throw new Error("This ZIP is larger than 20 MB.");
+  if (file.size > MAX_ZIP) throw new Error("This ZIP is larger than 50 MB.");
   return collect(
     readZip(new Uint8Array(await file.arrayBuffer())).map((entry) => ({
       path: entry.path,
       size: entry.size,
-      read: () => entry.read(limit),
+      link: entry.link,
+      read: entry.read,
     })),
   );
 }
@@ -218,7 +355,8 @@ export async function readGitHub(input: string): Promise<{ label: string; found:
       throw new SourceError(
         "GitHub limits anonymous reads to 60 an hour. Try later or import the ZIP from GitHub.",
       );
-    if (!response.ok) throw new Error("GitHub could not be read. Try again or import the ZIP.");
+    if (!response.ok)
+      throw new SourceError("GitHub could not be read. Try again or import the ZIP.");
     return response;
   }
   const tree = (await (
@@ -239,7 +377,6 @@ export async function readGitHub(input: string): Promise<{ label: string; found:
     .filter(
       (entry) =>
         entry.type === "blob" &&
-        entry.mode !== "120000" &&
         (type === "blob"
           ? entry.path === prefix || entry.path.startsWith(folder(prefix))
           : !prefix || entry.path.startsWith(prefix + "/")) &&
@@ -248,12 +385,18 @@ export async function readGitHub(input: string): Promise<{ label: string; found:
     .map((entry) => ({
       path: entry.path,
       size: entry.size ?? 0,
-      read: async () => {
+      link: entry.mode === "120000",
+      read: async (max: number) => {
         const response = await get(
           `https://raw.githubusercontent.com/${enc(owner)}/${enc(repo)}/${enc(branch)}/${entry.path.split("/").map(enc).join("/")}`,
         );
         if (!response.body) throw new Error("Could not read this file.");
-        return readCapped(response.body, limit);
+        return readCapped(response.body, max).catch((e) => {
+          // A connection cut half way must not pass for a file to leave out.
+          throw e instanceof TypeError
+            ? new SourceError("GitHub could not be reached. Try again or import a ZIP.")
+            : e;
+        });
       },
     }));
   return { label, found: await collect(files) };

@@ -1,4 +1,5 @@
 import { DomainError } from "./skills";
+import { readFile, type SkillFile } from "./files";
 import { mint } from "./oauth";
 import { MAX_SKILLS, MAX_TEXT_BYTES } from "./import-limits";
 import { FRONT_MATTER, frontValue } from "./frontmatter";
@@ -111,17 +112,35 @@ export async function readShare(db: D1Database, token: string) {
   const rows = (
     await db
       .prepare(
-        "SELECT s.name,v.content FROM share_skills ss JOIN skills s ON s.id=ss.skillId JOIN skill_versions v ON v.skillId=ss.skillId AND v.version=ss.version WHERE ss.token=? ORDER BY s.name",
+        "SELECT s.name,v.content,v.files FROM share_skills ss JOIN skills s ON s.id=ss.skillId JOIN skill_versions v ON v.skillId=ss.skillId AND v.version=ss.version WHERE ss.token=? ORDER BY s.name",
       )
       .bind(token)
-      .all<{ name: string; content: string }>()
+      .all<{ name: string; content: string; files: string }>()
   ).results;
   if (!rows.length) return missing();
   return {
-    skills: rows.map(({ name, content }) => ({
+    skills: rows.map(({ name, content, files }) => ({
       name,
       description: frontValue(content.match(FRONT_MATTER)?.[1] ?? "", "description"),
       content,
+      files: JSON.parse(files) as SkillFile[],
     })),
   };
+}
+
+export async function readSharedFile(
+  db: D1Database,
+  token: string,
+  skill: string | null,
+  path: string | null,
+) {
+  const row = await db
+    .prepare(
+      "SELECT s.userId,v.files FROM share_skills ss JOIN skills s ON s.id=ss.skillId JOIN skill_versions v ON v.skillId=ss.skillId AND v.version=ss.version WHERE ss.token=? AND s.name=?",
+    )
+    .bind(token, skill)
+    .first<{ userId: string; files: string }>();
+  const file = row && (JSON.parse(row.files) as SkillFile[]).find((f) => f.path === path);
+  if (!file) return missing();
+  return readFile(db, row.userId, file);
 }

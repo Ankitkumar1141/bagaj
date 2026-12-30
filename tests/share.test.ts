@@ -91,7 +91,7 @@ test("shared snapshots expose only selected content, survive edits, and can be i
   ])
     assert.ok(!raw.includes(marker), marker);
   assert.deepEqual(JSON.parse(raw), {
-    skills: [{ name: "alpha", description: "shared description", content: shared }],
+    skills: [{ name: "alpha", description: "shared description", content: shared, files: [] }],
   });
   await f.call(
     "/api/skills/alpha",
@@ -101,7 +101,7 @@ test("shared snapshots expose only selected content, survive edits, and can be i
   );
   assert.deepEqual(await (await f.call(`/api/shared/${share.token}`)).json(), JSON.parse(raw));
   const preview: any = await (
-    await f.call("/api/import/preview", "POST", { texts: [shared] }, b)
+    await f.call("/api/import/preview", "POST", { skills: [{ content: shared, files: [] }] }, b)
   ).json();
   assert.equal(preview.items[0].status, "new");
   assert.deepEqual(
@@ -109,7 +109,7 @@ test("shared snapshots expose only selected content, survive edits, and can be i
       await f.call(
         "/api/import",
         "POST",
-        { skills: [{ name: "alpha", content: shared, version: 0 }] },
+        { skills: [{ name: "alpha", content: shared, version: 0, files: [] }] },
         b,
       )
     ).json(),
@@ -212,7 +212,7 @@ test("authorization, stale selection, deletion and validation", async (t) => {
   assert.notEqual((await f.call(`/api/shared/${token}`, "HEAD")).status, 200);
   await f.call("/api/skills/a", "DELETE", undefined, a);
   assert.deepEqual(await (await f.call(`/api/shared/${token}`)).json(), {
-    skills: [{ name: "b", description: "shared description", content: text("b") }],
+    skills: [{ name: "b", description: "shared description", content: text("b"), files: [] }],
   });
   await f.call("/api/skills/b", "DELETE", undefined, a);
   assert.equal((await f.call(`/api/shared/${token}`)).status, 404);

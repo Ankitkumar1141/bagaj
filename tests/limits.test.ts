@@ -28,7 +28,8 @@ test("skill count, deletion, usage and MCP limits", async (t) => {
       { length: 25 },
       (_, i) => [...content(`s${i + 1}`, i === 0 ? "é😀" : "x")].length,
     ).reduce((a, b) => a + b, 0),
-    limits: { skills: 25, characters: 150000 },
+    files: 0,
+    limits: { skills: 25, characters: 150000, files: 20 * 1024 * 1024 },
     billing: {
       enabled: false,
       status: null,

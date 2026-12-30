@@ -63,7 +63,11 @@ test("verified admins manage grants and verified recipients have unlimited usage
   assert.equal((await save(granted, "b", "b".repeat(60000))).status, 200);
   assert.equal((await save(granted, "c", "c".repeat(60000))).status, 409);
   assert.equal((await usage(granted)).plan, "free");
-  assert.deepEqual((await usage(granted)).limits, { skills: 25, characters: 150000 });
+  assert.deepEqual((await usage(granted)).limits, {
+    skills: 25,
+    characters: 150000,
+    files: 20 * 1024 * 1024,
+  });
   await verify("granted@example.test");
   assert.equal((await save(granted, "c", "c".repeat(60000))).status, 200);
   for (let i = 1; i <= 30; i++) assert.equal((await save(granted, `s${i}`)).status, 200);
@@ -71,11 +75,15 @@ test("verified admins manage grants and verified recipients have unlimited usage
   assert.equal(u.plan, "unlimited");
   assert.equal(u.skills, 33);
   assert.ok(u.characters > 180000);
-  assert.deepEqual(u.limits, { skills: null, characters: null });
+  assert.deepEqual(u.limits, { skills: null, characters: null, files: null });
   assert.equal(u.billing.enabled, false);
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, granted)).status, 404);
   assert.equal((await usage(other)).plan, "free");
-  assert.deepEqual((await usage(other)).limits, { skills: 25, characters: 150000 });
+  assert.deepEqual((await usage(other)).limits, {
+    skills: 25,
+    characters: 150000,
+    files: 20 * 1024 * 1024,
+  });
   assert.equal(
     (await f.call("/api/admin/grants/GRANTED%40example.test", "DELETE", undefined, admin)).status,
     200,

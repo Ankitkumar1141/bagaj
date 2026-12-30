@@ -1,9 +1,10 @@
 import type { Env } from "./index";
 import { FRONT_MATTER, frontValue } from "./frontmatter";
-import { DomainError, parseSkill } from "./skills";
+import { CURRENT, DomainError, parseSkill } from "./skills";
+import { dropUnusedFiles, fileChanges, folderZip, parseFiles, type SkillFile } from "./files";
 import { planFor, PLANS, SETTINGS_PLAN_URL } from "./plans";
-import { MAX_SKILLS, MAX_TEXT_BYTES } from "./import-limits";
-import { writeZip } from "./zip";
+import { MAX_SKILL_BYTES, MAX_SKILLS, MAX_TEXT_BYTES } from "./import-limits";
+import { MAX_FILES } from "./zip";
 
 const encoder = new TextEncoder();
 const invalid = (message: string): never => {
@@ -19,19 +20,22 @@ type Row = {
   content: string;
   length: number;
   updatedAt: number;
+  files: SkillFile[];
 };
 const codePoints = (text: string) => [...text].length;
 const list = (names: string[]) =>
   names.slice(0, 20).join(", ") + (names.length > 20 ? ` and ${names.length - 20} more` : "");
-async function rows(db: D1Database, userId: string) {
+async function rows(db: D1Database, userId: string): Promise<Row[]> {
   return (
     await db
-      .prepare(
-        "SELECT id,name,version,content,length(content) AS length,updatedAt FROM skills WHERE userId=? ORDER BY name",
-      )
+      .prepare(`${CURRENT} WHERE s.userId=? ORDER BY s.name`)
       .bind(userId)
-      .all<Row>()
-  ).results;
+      .all<Omit<Row, "length" | "files"> & { files: string }>()
+  ).results.map((row) => ({
+    ...row,
+    length: codePoints(row.content),
+    files: JSON.parse(row.files) as SkillFile[],
+  }));
 }
 function textsCheck(texts: unknown): asserts texts is string[] {
   if (!Array.isArray(texts) || texts.some((x) => typeof x !== "string"))
@@ -42,12 +46,16 @@ function textsCheck(texts: unknown): asserts texts is string[] {
   )
     tooLarge();
 }
-export async function previewImport(db: D1Database, userId: string, texts: unknown) {
+export async function previewImport(db: D1Database, userId: string, skills: unknown) {
+  if (!Array.isArray(skills)) return invalid("Expected a list of skills.");
+  const texts: unknown = skills.map((skill) => skill?.content);
   textsCheck(texts);
   const existing = new Map((await rows(db, userId)).map((row) => [row.name, row]));
   const names = texts.map((text) => frontValue(text.match(FRONT_MATTER)?.[1] ?? "", "name"));
   const reserved = new Set([...existing.keys(), ...names]),
-    seen = new Map<string, Set<string>>();
+    seen = new Map<string, Set<string>>(),
+    // One import can hold the same text twice with other files.
+    whole = (text: string, files: unknown) => JSON.stringify([text, files]);
   const items = texts.map((text, i) => {
     const name = names[i];
     const item: {
@@ -65,6 +73,7 @@ export async function previewImport(db: D1Database, userId: string, texts: unkno
       suggestion: null,
       reason: null,
     };
+    let files: ReturnType<typeof parseFiles>;
     try {
       if (!name) return { ...item, reason: "No name in the front matter." };
       if (name.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
@@ -73,28 +82,30 @@ export async function previewImport(db: D1Database, userId: string, texts: unkno
           reason: "The name must use lowercase letters, numbers and single hyphens.",
         };
       item.description = parseSkill(name, text).description;
+      files = parseFiles(skills[i].files);
     } catch (e) {
       item.reason = e instanceof Error ? e.message : "Invalid skill.";
       return item;
     }
     const previous = seen.get(name),
-      old = existing.get(name);
+      old = existing.get(name),
+      same = old?.content === text && !fileChanges(old.files, files).length,
+      repeated = previous?.has(whole(text, files));
     if (previous !== undefined) {
-      item.status = previous.has(text) || old?.content === text ? "identical" : "conflict";
-      item.reason = previous.has(text)
+      item.status = repeated || same ? "identical" : "conflict";
+      item.reason = repeated
         ? "Identical to an earlier item in this import."
-        : old?.content === text
+        : same
           ? "Identical to your existing skill."
           : "An earlier item in this import has the same name.";
     } else if (old) {
-      item.status = old.content === text ? "identical" : "conflict";
-      item.reason =
-        old.content === text
-          ? "Identical to your existing skill."
-          : "A skill with this name already exists.";
+      item.status = same ? "identical" : "conflict";
+      item.reason = same
+        ? "Identical to your existing skill."
+        : "A skill with this name already exists.";
       if (item.status === "conflict") item.version = old.version;
     } else item.status = "new";
-    seen.set(name, (previous ?? new Set()).add(text));
+    seen.set(name, (previous ?? new Set()).add(whole(text, files)));
     if (item.status === "conflict") {
       for (let n = 2; ; n++) {
         const suffix = `-${n}`,
@@ -132,7 +143,11 @@ export async function importSkills(
     )
       return invalid("Each skill needs a name, content and a non-negative version.");
     try {
-      return { ...parseSkill(item.name, item.content), version: item.version as number };
+      return {
+        ...parseSkill(item.name, item.content),
+        version: item.version as number,
+        files: parseFiles(item.files),
+      };
     } catch (e) {
       if (e instanceof DomainError)
         throw new DomainError(e.status, e.code, `${item.name}: ${e.message}`);
@@ -140,6 +155,10 @@ export async function importSkills(
     }
   });
   textsCheck(parsed.map((item) => item.content));
+  const digests = [...new Set(parsed.flatMap((item) => item.files.map((f) => f.digest)))];
+  if (digests.length > MAX_FILES)
+    throw new DomainError(413, "too_large", "An import holds 5,000 files at most.");
+  const wanted = JSON.stringify(digests);
   const duplicates = parsed
     .map((item) => item.name)
     .filter((name, i, all) => all.indexOf(name) !== i);
@@ -160,7 +179,37 @@ export async function importSkills(
         `Nothing was imported. These names are already taken or changed since the preview: ${list(conflicts)}.`,
         conflicts,
       );
-    const changes = parsed.filter((item) => byName.get(item.name)?.content !== item.content);
+    const stored = new Map(
+      (
+        await env.DB.prepare(
+          "SELECT digest,size,run FROM files WHERE userId=? AND digest IN (SELECT value FROM json_each(?))",
+        )
+          .bind(userId, wanted)
+          .all<{ digest: string; size: number; run: number }>()
+      ).results.map((row) => [row.digest, row]),
+    );
+    const unsent = parsed.filter((item) => item.files.some((f) => !stored.has(f.digest)));
+    if (unsent.length)
+      throw new DomainError(
+        409,
+        "missing_files",
+        `Nothing was imported. Some files did not arrive: ${list(unsent.map((item) => item.name))}. Import again to send them.`,
+        unsent.map((item) => item.name),
+      );
+    const complete = parsed.map((item) => ({
+      ...item,
+      files: item.files.map(({ path, digest }): SkillFile => {
+        const { size, run } = stored.get(digest)!;
+        return { path, digest, size, ...(run ? { run: true } : {}) };
+      }),
+    }));
+    for (const { name, content, files } of complete)
+      if (files.reduce((n, f) => n + f.size, encoder.encode(content).length) > MAX_SKILL_BYTES)
+        throw new DomainError(413, "too_large", `${name}: a skill holds 16 MB at most.`, [name]);
+    const changes = complete.filter((item) => {
+      const before = byName.get(item.name);
+      return before?.content !== item.content || fileChanges(before.files, item.files).length > 0;
+    });
     const plan = await planFor(env, userId),
       limits = PLANS[plan];
     const usage = old.reduce((n, row) => n + row.length, 0);
@@ -197,6 +246,7 @@ export async function importSkills(
     const now = Date.now(),
       records = changes.map((item) => ({
         ...item,
+        files: JSON.stringify(item.files),
         id: byName.get(item.name)?.id ?? crypto.randomUUID(),
         version: item.version + 1,
       }));
@@ -206,11 +256,14 @@ export async function importSkills(
       usage,
       old.reduce((n, r) => Math.max(n, r.updatedAt), 0),
     ];
-    // The first statement fails, and undoes the whole batch, when the account changed since it was read.
+    // The first two statements fail, and undo the whole batch, when the account changed since it was read.
     const statements = [
       env.DB.prepare(
         "SELECT json(CASE WHEN COUNT(*)=? AND COALESCE(SUM(version),0)=? AND COALESCE(SUM(length(content)),0)=? AND COALESCE(MAX(updatedAt),0)=? THEN '1' ELSE 'stale' END) FROM skills WHERE userId=?",
       ).bind(...fingerprint, userId),
+      env.DB.prepare(
+        "SELECT json(CASE WHEN COUNT(*)=? THEN '1' ELSE 'stale' END) FROM files WHERE userId=? AND digest IN (SELECT value FROM json_each(?))",
+      ).bind(digests.length, userId, wanted),
     ];
     // D1 binds 2 MB at most per value.
     const chunks: (typeof records)[] = [];
@@ -233,10 +286,11 @@ export async function importSkills(
       );
       statements.push(
         env.DB.prepare(
-          "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) SELECT s.id,s.version,s.content,'web',?,? FROM skills s JOIN json_each(?) j ON s.name=json_extract(j.value,'$.name') WHERE s.userId=?",
+          "INSERT INTO skill_versions(skillId,version,content,files,source,note,createdAt) SELECT s.id,s.version,s.content,json_extract(j.value,'$.files'),'web',?,? FROM skills s JOIN json_each(?) j ON s.name=json_extract(j.value,'$.name') WHERE s.userId=?",
         ).bind(note ?? null, now, json, userId),
       );
     }
+    statements.push(dropUnusedFiles(env.DB, userId));
     try {
       await env.DB.batch(statements);
       return {
@@ -254,8 +308,5 @@ export async function importSkills(
   );
 }
 export async function exportSkills(db: D1Database, userId: string) {
-  // shortcut: built in memory; stream it if an unlimited account outgrows the Worker's 128 MB.
-  return writeZip(
-    (await rows(db, userId)).map((row) => ({ path: `${row.name}/SKILL.md`, text: row.content })),
-  );
+  return folderZip(db, userId, await rows(db, userId));
 }

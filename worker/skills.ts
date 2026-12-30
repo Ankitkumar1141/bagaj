@@ -2,6 +2,7 @@ import { createTwoFilesPatch } from "diff";
 import { UPKEEP } from "./upkeep";
 import type { Env } from "./index";
 import { FRONT_MATTER, frontValue } from "./frontmatter";
+import { dropUnusedFiles, fileChanges, type SkillFile } from "./files";
 import { getUsage, planFor, PLANS, SETTINGS_PLAN_URL } from "./plans";
 
 export class DomainError extends Error {
@@ -29,14 +30,21 @@ interface Skill {
   version: number;
   createdAt: number;
   updatedAt: number;
+  /** JSON list of the current version's files. */
+  files: string;
 }
 interface Version {
   version: number;
   content: string;
+  files: string;
   source: string;
   note: string | null;
   createdAt: number;
 }
+// LEFT JOIN on purpose: a skill never stops loading because of its history.
+export const CURRENT =
+  "SELECT s.*,COALESCE(v.files,'[]') AS files FROM skills s LEFT JOIN skill_versions v ON v.skillId=s.id AND v.version=s.version";
+const filesOf = (row: { files: string }) => JSON.parse(row.files) as SkillFile[];
 const patch = (name: string, old: string, content: string, a: number, b: number) =>
   createTwoFilesPatch(`${name}/SKILL.md`, `${name}/SKILL.md`, old, content, `v${a}`, `v${b}`);
 export function parseSkill(name: string, content: unknown) {
@@ -80,17 +88,20 @@ export async function listNativeSkills(db: D1Database, userId: string) {
   // shortcut: Claude shows 100 per server, the bundled skill takes one place; add paging when clients show more.
   return (
     await db
-      .prepare(
-        "SELECT name,description,content FROM skills WHERE userId=? AND name<>? AND name<>? ORDER BY updatedAt DESC",
-      )
+      .prepare(`${CURRENT} WHERE s.userId=? AND s.name<>? AND s.name<>? ORDER BY s.updatedAt DESC`)
       .bind(userId, "anthropic-skills", UPKEEP)
-      .all<Pick<Skill, "name" | "description" | "content">>()
-  ).results;
+      .all<Skill>()
+  ).results.map((row) => ({
+    name: row.name,
+    description: row.description,
+    content: row.content,
+    files: filesOf(row),
+  }));
 }
 export const hasState = (content: string) => /^##[ \t]+State[ \t]*\r?$/im.test(content);
 export async function getSkill(db: D1Database, userId: string, name: string, version?: number) {
   const skill = await db
-    .prepare("SELECT * FROM skills WHERE userId=? AND name=?")
+    .prepare(`${CURRENT} WHERE s.userId=? AND s.name=?`)
     .bind(userId, name)
     .first<Skill>();
   if (!skill) return missing();
@@ -102,6 +113,7 @@ export async function getSkill(db: D1Database, userId: string, name: string, ver
       content: v.content,
       version: v.version,
       updatedAt: v.createdAt,
+      files: v.files,
     };
   }
   return {
@@ -110,6 +122,7 @@ export async function getSkill(db: D1Database, userId: string, name: string, ver
     content: skill.content,
     version: skill.version,
     updatedAt: skill.updatedAt,
+    files: filesOf(skill),
   };
 }
 export async function getState(db: D1Database, userId: string, name: string) {
@@ -192,6 +205,8 @@ export async function saveSkill(
   content: unknown,
   source: "web" | "mcp",
   note?: unknown,
+  /** Left out, the new version keeps the files of the one it replaces. */
+  newFiles?: SkillFile[],
 ) {
   const db = env.DB;
   const parsed = parseSkill(name, content);
@@ -199,10 +214,12 @@ export async function saveSkill(
     return bad("Note must be text.");
   for (let tries = 0; tries < 3; tries++) {
     const old = await db
-      .prepare("SELECT * FROM skills WHERE userId=? AND name=?")
+      .prepare(`${CURRENT} WHERE s.userId=? AND s.name=?`)
       .bind(userId, name)
       .first<Skill>();
-    if (old && old.content === parsed.content)
+    const oldFiles = old ? filesOf(old) : [],
+      files = newFiles ?? oldFiles;
+    if (old && old.content === parsed.content && !fileChanges(oldFiles, files).length)
       return {
         skill: await getSkill(db, userId, name),
         changed: false,
@@ -258,9 +275,9 @@ export async function saveSkill(
           );
     const insert = db
       .prepare(
-        "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) SELECT ?,?,?,?,?,? WHERE changes()=1",
+        "INSERT INTO skill_versions(skillId,version,content,files,source,note,createdAt) SELECT ?,?,?,?,?,?,? WHERE changes()=1",
       )
-      .bind(id, next, parsed.content, source, note ?? null, now);
+      .bind(id, next, parsed.content, JSON.stringify(files), source, note ?? null, now);
     const result = await db.batch([update, insert]);
     if (result[0].meta.changes === 1)
       return {
@@ -270,6 +287,7 @@ export async function saveSkill(
           content: parsed.content,
           version: next,
           updatedAt: now,
+          files,
         },
         changed: true,
         version: next,
@@ -304,6 +322,15 @@ export async function saveSkill(
   }
   throw new DomainError(409, "conflict", "The skill changed concurrently. Please retry.");
 }
+export async function restoreSkill(
+  env: Pick<Env, "DB" | "SELF_HOSTED">,
+  userId: string,
+  name: string,
+  version: unknown,
+) {
+  const { content, files } = await getVersion(env.DB, userId, name, version as number);
+  return saveSkill(env, userId, name, content, "web", `Restored from v${version}`, files);
+}
 export async function deleteSkill(db: D1Database, userId: string, name: string) {
   const [result] = await db.batch([
     db.prepare("DELETE FROM skills WHERE userId=? AND name=?").bind(userId, name),
@@ -313,6 +340,7 @@ export async function deleteSkill(db: D1Database, userId: string, name: string) 
         "DELETE FROM shares WHERE userId=? AND NOT EXISTS (SELECT 1 FROM share_skills ss WHERE ss.token=shares.token)",
       )
       .bind(userId),
+    dropUnusedFiles(db, userId),
   ]);
   if (!result.meta.changes) return missing();
 }
@@ -330,7 +358,7 @@ export async function listVersions(db: D1Database, userId: string, name: string)
 export async function getVersion(db: D1Database, userId: string, name: string, version: number) {
   if (!Number.isSafeInteger(version) || version < 1) return missing();
   const query =
-    "SELECT v.version,v.content,v.source,v.note,v.createdAt FROM skill_versions v JOIN skills s ON s.id=v.skillId WHERE s.userId=? AND s.name=? AND v.version=?";
+    "SELECT v.version,v.content,v.files,v.source,v.note,v.createdAt FROM skill_versions v JOIN skills s ON s.id=v.skillId WHERE s.userId=? AND s.name=? AND v.version=?";
   const current = await db.prepare(query).bind(userId, name, version).first<Version>();
   if (!current) return missing();
   const previous =
@@ -340,8 +368,11 @@ export async function getVersion(db: D1Database, userId: string, name: string, v
           .bind(userId, name, version - 1)
           .first<Version>()
       : null;
+  const files = filesOf(current);
   return {
     ...current,
+    files,
+    fileChanges: fileChanges(previous ? filesOf(previous) : [], files),
     diff: patch(name, previous?.content ?? "", current.content, version - 1, version),
   };
 }

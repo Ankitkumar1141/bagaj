@@ -122,7 +122,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (req.url.startsWith("/api/import") ? 12 : 2) * 1024 * 1024) {
+        if (size > (/^\/api\/(?:import|files)/.test(req.url) ? 12 : 2) * 1024 * 1024) {
           res.writeHead(413, { "content-type": "application/json", connection: "close" });
           res.end(JSON.stringify({ error: "too_large", message: "Request body is too large." }));
           return;

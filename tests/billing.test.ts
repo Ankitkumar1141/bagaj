@@ -231,7 +231,11 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
   );
   let usage: any = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
   assert.equal(usage.plan, "plus");
-  assert.deepEqual(usage.limits, { skills: 100, characters: 1000000 });
+  assert.deepEqual(usage.limits, {
+    skills: 100,
+    characters: 1000000,
+    files: 200 * 1024 * 1024,
+  });
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 409);
   for (let i = 1; i <= 26; i++)
     assert.equal(

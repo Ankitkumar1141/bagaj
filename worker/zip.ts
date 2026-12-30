@@ -1,23 +1,31 @@
 export const MAX_FILES = 5000;
-export const TOO_LARGE = "Larger than 64 KB.";
-export type ZipEntry = { path: string; size: number; read(limit: number): Promise<Uint8Array> };
+export const tooLarge = (limit: number) =>
+  `Larger than ${limit < 1048576 ? `${limit / 1024} KB` : `${limit / 1048576} MB`}.`;
+export type ZipEntry = {
+  path: string;
+  size: number;
+  /** A symbolic link: its content is the path of another file. */
+  link: boolean;
+  read(limit: number): Promise<Uint8Array>;
+};
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 export function ignored(path: string) {
-  const parts = path.replace(/\\/g, "/").split("/");
+  const parts = path.toLowerCase().replace(/\\/g, "/").split("/");
   return parts.some(
     (part) =>
-      part === "__MACOSX" || part === ".git" || part === "node_modules" || part === ".DS_Store",
+      part === "__macosx" || part === ".git" || part === "node_modules" || part === ".ds_store",
   );
 }
 
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (0xedb88320 & -(n & 1));
+  return n >>> 0;
+});
 export function crc32(bytes: Uint8Array) {
   let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
+  for (const byte of bytes) crc = (crc >>> 8) ^ CRC[(crc ^ byte) & 255];
   return (crc ^ 0xffffffff) >>> 0;
 }
 
@@ -32,7 +40,7 @@ export async function readCapped(stream: ReadableStream<Uint8Array>, limit: numb
       size += value.length;
       if (size > limit) {
         await reader.cancel().catch(() => {});
-        throw new Error(TOO_LARGE);
+        throw new Error(tooLarge(limit));
       }
       chunks.push(value);
     }
@@ -48,14 +56,15 @@ export async function readCapped(stream: ReadableStream<Uint8Array>, limit: numb
   return result;
 }
 
-export function writeZip(files: { path: string; text: string }[]) {
-  const parts: Uint8Array[] = [],
-    central: Uint8Array[] = [];
+type NewEntry = { path: string; bytes: Uint8Array };
+/** Written file after file: an account's files do not fit in a Worker's memory. */
+async function* writeZip(files: AsyncIterable<NewEntry> | Iterable<NewEntry>) {
+  // shortcut: no ZIP64, so 65,535 files and 4 GB at most; only an unlimited account can pass that.
+  const central: Uint8Array[] = [];
   let offset = 0;
-  for (const file of files) {
-    const name = encoder.encode(file.path),
-      data = encoder.encode(file.text),
-      crc = crc32(data);
+  for await (const { path, bytes } of files) {
+    const name = encoder.encode(path),
+      crc = crc32(bytes);
     const local = new Uint8Array(30 + name.length),
       l = new DataView(local.buffer);
     l.setUint32(0, 0x04034b50, true);
@@ -63,42 +72,53 @@ export function writeZip(files: { path: string; text: string }[]) {
     l.setUint16(6, 0x800, true);
     l.setUint16(12, 0x21, true);
     l.setUint32(14, crc, true);
-    l.setUint32(18, data.length, true);
-    l.setUint32(22, data.length, true);
+    l.setUint32(18, bytes.length, true);
+    l.setUint32(22, bytes.length, true);
     l.setUint16(26, name.length, true);
     local.set(name, 30);
     const dir = new Uint8Array(46 + name.length),
       d = new DataView(dir.buffer);
     d.setUint32(0, 0x02014b50, true);
-    d.setUint16(4, 20, true);
+    d.setUint16(4, (3 << 8) | 20, true);
     d.setUint16(6, 20, true);
     d.setUint16(8, 0x800, true);
     d.setUint16(14, 0x21, true);
     d.setUint32(16, crc, true);
-    d.setUint32(20, data.length, true);
-    d.setUint32(24, data.length, true);
+    d.setUint32(20, bytes.length, true);
+    d.setUint32(24, bytes.length, true);
     d.setUint16(28, name.length, true);
+    // Unix permissions: a file that starts with "#!" is meant to be run.
+    d.setUint16(40, bytes[0] === 0x23 && bytes[1] === 0x21 ? 0o100755 : 0o100644, true);
     d.setUint32(42, offset, true);
     dir.set(name, 46);
-    parts.push(local, data);
     central.push(dir);
-    offset += local.length + data.length;
+    offset += local.length + bytes.length;
+    yield local;
+    if (bytes.length) yield bytes;
   }
   const centralSize = central.reduce((n, p) => n + p.length, 0),
     end = new Uint8Array(22),
     e = new DataView(end.buffer);
   e.setUint32(0, 0x06054b50, true);
-  e.setUint16(8, files.length, true);
-  e.setUint16(10, files.length, true);
+  e.setUint16(8, central.length, true);
+  e.setUint16(10, central.length, true);
   e.setUint32(12, centralSize, true);
   e.setUint32(16, offset, true);
-  const result = new Uint8Array(offset + centralSize + end.length);
-  let at = 0;
-  for (const part of [...parts, ...central, end]) {
-    result.set(part, at);
-    at += part.length;
-  }
-  return result;
+  yield* central;
+  yield end;
+}
+export function zipStream(files: AsyncIterable<NewEntry> | Iterable<NewEntry>) {
+  const chunks = writeZip(files);
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { value, done } = await chunks.next();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    async cancel() {
+      await chunks.return();
+    },
+  });
 }
 
 export function readZip(bytes: Uint8Array): ZipEntry[] {
@@ -168,18 +188,21 @@ export function readZip(bytes: Uint8Array): ZipEntry[] {
     const dataStart =
       local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     if (dataStart + compressed > start) return fail();
+    const entry = pos;
     pos += 46 + nameLen + extraLen + commentLen;
     if (ignored(path) || path.endsWith("/")) continue;
     if (entries.length >= MAX_FILES) throw new Error("This ZIP contains more than 5,000 files.");
     entries.push({
       path,
       size: uncompressed,
+      link:
+        view.getUint8(entry + 5) === 3 && (view.getUint16(entry + 40, true) & 0xf000) === 0xa000,
       async read(limit) {
         if (flags & 1) throw new Error("This ZIP entry is encrypted and cannot be read.");
         if (method !== 0 && method !== 8)
           throw new Error("This ZIP entry uses an unsupported compression method.");
         // Deflate never makes a text much longer: more input than this cannot fit the limit.
-        if (compressed > limit + 1024) throw new Error(TOO_LARGE);
+        if (compressed > limit + 1024) throw new Error(tooLarge(limit));
         const stored = new Blob([bytes.slice(dataStart, dataStart + compressed)]).stream();
         const result = await readCapped(
           method ? stored.pipeThrough(new DecompressionStream("deflate-raw")) : stored,

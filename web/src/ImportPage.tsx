@@ -3,17 +3,25 @@ import { Link } from "react-router";
 import { motion } from "motion/react";
 import { createTwoFilesPatch } from "diff";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
-import { api, ApiError, message, type ImportItem, type Usage } from "@/lib/api";
-import { readFolder, readGitHub, readZipFile, visible, type Found } from "@/lib/import";
+import { api, ApiError, message, type FileChange, type ImportItem, type Usage } from "@/lib/api";
+import { pool, readFolder, readGitHub, readZipFile, visible, type Found } from "@/lib/import";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { DiffView } from "@/components/DiffView";
 import { ErrorLine } from "@/components/ErrorLine";
+import {
+  FileChanges,
+  FileList,
+  Fold,
+  megabytes,
+  TextSkeleton,
+  Warning,
+} from "@/components/SkillFiles";
 import { withName } from "../../worker/frontmatter";
 
 type Choice = { take: boolean; mode: "skip" | "version" | "rename"; name: string };
 export type Source = {
   label: string;
-  /** A warning about where the texts come from. */
+  /** A warning about where the texts come from; set when they are not the user's own. */
   note?: string;
   found: Found[];
   items: ImportItem[];
@@ -34,9 +42,14 @@ const defaultChoice = (found: Found, item: ImportItem): Choice => ({
   name: item.suggestion ?? "",
 });
 
+const sent = (found: Found) => found.files.filter((f) => !f.problem);
+const listed = (found: Found) => sent(found).map(({ path, digest }) => ({ path, digest }));
+
 /** One item per found skill, in the same order; unreadable files never reach the server. */
 export async function preview(found: Found[]): Promise<ImportItem[]> {
-  const { items } = await api.previewImport(found.flatMap((f) => f.text ?? []));
+  const { items } = await api.previewImport(
+    found.flatMap((f) => (f.text === null ? [] : { content: f.text, files: listed(f) })),
+  );
   let next = 0;
   return found.map((f) =>
     f.text === null
@@ -195,9 +208,7 @@ export function ImportPage() {
                 <Button variant="secondary">Read the skills</Button>
               </div>
             </form>
-            <p className="hint">
-              Files are opened in your browser. Bagaj receives only the SKILL.md texts.
-            </p>
+            <p className="hint">Files are opened in your browser and sent only when you import.</p>
           </Card>
         )}
       </motion.div>
@@ -223,6 +234,7 @@ export function Review({
     source.items.map((item, i) => defaultChoice(found[i], item)),
   );
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<{ file: number; of: number } | null>(null);
   const [failure, setFailure] = useState<{ text: string; code: string; names: string[] } | null>(
     null,
   );
@@ -273,7 +285,14 @@ export function Review({
     (usage?.skills ?? 0) +
     selected.filter(({ row }) => !(row.item.status === "conflict" && row.choice.mode === "version"))
       .length;
-  const files = [...conflicts, ...fresh].reduce((n, row) => n + row.found.files.length, 0);
+  const all = [...conflicts, ...fresh].flatMap((row) => row.found.files);
+  const out = all.filter((f) => f.problem).length;
+  // Each content is sent and stored once, however many skills hold it.
+  const uploads = [
+    ...new Map(selected.flatMap(({ row }) => sent(row.found).map((f) => [f.digest, f]))).values(),
+  ];
+  const storage = usage?.limits.files ?? null;
+  const stored = (usage?.files ?? 0) + uploads.reduce((n, f) => n + f.size, 0);
   const set = (i: number, change: Partial<Choice>) =>
     setChoices((all) => all.map((c, at) => (at === i ? { ...c, ...change } : c)));
   // Bulk actions never opt in a text that seems to hold a secret: that takes a choice on its row.
@@ -301,8 +320,15 @@ export function Review({
       name,
       content: name === row.item.name ? row.found.text! : withName(row.found.text!, name),
       version: row.choice.mode === "version" ? (row.item.version ?? 0) : 0,
+      files: listed(row.found),
     }));
     try {
+      let next = 0;
+      await pool(uploads, async (file) => {
+        setSending({ file: ++next, of: uploads.length });
+        await api.uploadFile(await file.read());
+      });
+      setSending(null);
       const result = await api.importSkills(skills, `Imported from ${label}`.slice(0, 200));
       onDone({ ...result, names: skills.map((s) => s.name) });
     } catch (e) {
@@ -328,6 +354,7 @@ export function Review({
           setFailure({ text: problem(again), code: "", names: [] });
         }
     } finally {
+      setSending(null);
       setBusy(false);
     }
   }
@@ -351,7 +378,12 @@ export function Review({
             {label}
           </h2>
           <p className="muted">{counts.join(" · ")}</p>
-          {files > 0 && <p className="muted">{count(files, "file")} not imported</p>}
+          {all.length > 0 && (
+            <p className="muted">
+              {count(all.length - out, "file")}
+              {out > 0 && ` · ${out} left out`}
+            </p>
+          )}
         </div>
         <Button variant="secondary" disabled={busy} onClick={onReset}>
           {back}
@@ -408,7 +440,7 @@ export function Review({
                           "version",
                           <>
                             Save as version {item.version + 1}
-                            <small>The current text stays in the history.</small>
+                            <small>The current version stays in the history.</small>
                           </>,
                         )}
                       {option("rename", "Import under another name")}
@@ -438,10 +470,10 @@ export function Review({
                     <Secrets found={row.found} conflict />
                     {item.version !== null && (
                       <Fold summary="See what changes" keep key={item.version}>
-                        <Changes name={item.name!} text={row.found.text!} />
+                        <Changes name={item.name!} found={row.found} />
                       </Fold>
                     )}
-                    <Texts found={row.found} />
+                    <Texts found={row.found} foreign={!!note} />
                   </motion.li>
                 );
               })}
@@ -478,7 +510,7 @@ export function Review({
                   </label>
                   {mark(row)}
                   <Secrets found={row.found} />
-                  <Texts found={row.found} />
+                  <Texts found={row.found} foreign={!!note} />
                 </motion.li>
               ))}
             </ul>
@@ -518,6 +550,16 @@ export function Review({
               <ErrorLine error={failure.text} />
             </div>
           )}
+          {sending && (
+            <div className="import-progress" role="status">
+              <p>
+                Sending file {sending.file} of {sending.of}…
+              </p>
+              <div className="plan-bar skeleton-bar">
+                <div style={{ width: `${(sending.file / sending.of) * 100}%` }} />
+              </div>
+            </div>
+          )}
           <div className="import-buttons">
             {left.length > 0 && (
               <Button
@@ -539,6 +581,11 @@ export function Review({
                 {after} of {limit} skills after this import
               </span>
             )}
+            {storage !== null && all.length > 0 && (
+              <span className={stored > storage ? "danger-text" : "muted"}>
+                {megabytes(stored)} of {megabytes(storage)} MB of files
+              </span>
+            )}
             {badName && <span className="danger-text">Fix the name marked above.</span>}
           </div>
         </div>
@@ -547,54 +594,31 @@ export function Review({
   );
 }
 
-/** A folded block. Its content exists only while open: a source can hold 500 texts of 64 KB. */
-function Fold({
-  summary,
-  keep,
-  initial = false,
-  children,
-}: {
-  summary: string;
-  keep?: boolean;
-  initial?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(initial);
-  const [seen, setSeen] = useState(false);
-  return (
-    <details
-      className="import-fold"
-      open={initial}
-      onToggle={(e) => {
-        setOpen(e.currentTarget.open);
-        if (e.currentTarget.open) setSeen(true);
-      }}
-    >
-      <summary>{summary}</summary>
-      {(open || (keep && seen)) && children}
-    </details>
-  );
-}
-
 function Secrets({ found: { secrets }, conflict }: { found: Found; conflict?: boolean }) {
   if (!secrets.length) return null;
   const one = secrets.length === 1;
-  const lines = secrets.slice(0, 5).map((s) => s.line);
-  const listed = one
-    ? `Line ${lines[0]}`
-    : secrets.length > 5
-      ? `Lines ${lines.join(", ")} and ${secrets.length - 5} more`
-      : `Lines ${lines.slice(0, -1).join(", ")} and ${lines.at(-1)}`;
+  const places = [...new Set(secrets.map((s) => s.file))];
+  const where = (file?: string) => {
+    const inside = secrets.filter((s) => s.file === file);
+    const lines = inside.slice(0, 5).map((s) => s.line);
+    const text =
+      inside.length === 1
+        ? `line ${lines[0]}`
+        : inside.length > 5
+          ? `lines ${lines.join(", ")} and ${inside.length - 5} more`
+          : `lines ${lines.slice(0, -1).join(", ")} and ${lines.at(-1)}`;
+    return file ? `${file}, ${text}` : text[0].toUpperCase() + text.slice(1);
+  };
+  const found = places.slice(0, 3).map(where).join("; ");
   return (
-    <p className="import-secret">
-      <TriangleAlert size={17} aria-hidden="true" />
-      <span>
-        {listed} {one ? `looks like a ${secrets[0].kind}.` : "look like keys or passwords."}{" "}
-        {conflict
-          ? `Remove ${one ? "it" : "them"}, or choose an import option to import the skill anyway.`
-          : `Remove ${one ? "it" : "them"}, or tick the skill to import it anyway.`}
-      </span>
-    </p>
+    <Warning>
+      {found}
+      {places.length > 3 && `; and ${places.length - 3} more files`}
+      {one ? ` looks like a ${secrets[0].kind}.` : ": these look like keys or passwords."}{" "}
+      {conflict
+        ? `Remove ${one ? "it" : "them"}, or choose an import option to import the skill anyway.`
+        : `Remove ${one ? "it" : "them"}, or tick the skill to import it anyway.`}
+    </Warning>
   );
 }
 
@@ -627,30 +651,50 @@ export function SkillText({
   );
 }
 
-/** The text of a skill and the files left beside it. */
-function Texts({ found: { text, files } }: { found: Found }) {
+/** The text of a skill and the files beside it. */
+function Texts({ found, foreign }: { found: Found; foreign: boolean }) {
+  const kept = sent(found),
+    out = found.files.filter((f) => f.problem);
+  const scripts = new Set(kept.filter((f) => f.script).map((f) => f.path));
+  const them = scripts.size === 1 ? "it" : "them";
   return (
     <>
-      <SkillText text={text ?? ""} />
-      {files.length > 0 && (
-        <Fold summary={`${count(files.length, "file")} not imported`}>
-          <p className="muted">
-            Bagaj keeps one text per skill. If the skill needs these files, it will not find them.
-          </p>
-          <ul className="mono">
-            {files.slice(0, 50).map((path) => (
-              <li key={path}>{path}</li>
+      {foreign && scripts.size > 0 && (
+        <Warning>
+          {count(scripts.size, "script")}. Your AI can run {them} on your computer: read {them}{" "}
+          before you import.
+        </Warning>
+      )}
+      <SkillText text={found.text ?? ""} />
+      {kept.length > 0 && (
+        <Fold summary={count(kept.length, "file")}>
+          <FileList
+            files={kept}
+            scripts={scripts}
+            read={(path) => kept.find((f) => f.path === path)!.read()}
+          />
+        </Fold>
+      )}
+      {out.length > 0 && (
+        <Fold summary={`${count(out.length, "file")} left out`}>
+          <ul className="file-out">
+            {out.slice(0, 50).map((f, i) => (
+              <li key={i}>
+                <span className="mono">{visible(f.path)}</span>
+                <span className="muted">{f.problem}</span>
+              </li>
             ))}
           </ul>
-          {files.length > 50 && <p className="muted">and {files.length - 50} more</p>}
+          {out.length > 50 && <p className="muted">and {out.length - 50} more</p>}
         </Fold>
       )}
     </>
   );
 }
 
-function Changes({ name, text }: { name: string; text: string }) {
-  const [diff, setDiff] = useState("");
+/** What a new version would change, text and files. */
+function Changes({ name, found }: { name: string; found: Found }) {
+  const [changes, setChanges] = useState<{ diff: string; files: FileChange[] } | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -659,18 +703,32 @@ function Changes({ name, text }: { name: string; text: string }) {
     api
       .skill(name)
       .then(({ skill }) => {
-        const path = `${name}/SKILL.md`;
+        const path = `${name}/SKILL.md`,
+          text = found.text!;
+        const before = new Map(skill.files.map((f) => [f.path, f.digest]));
+        const files: FileChange[] = sent(found).flatMap((f): FileChange[] =>
+          before.get(f.path) === f.digest
+            ? []
+            : [{ path: f.path, change: before.has(f.path) ? "changed" : "added" }],
+        );
+        const kept = new Set(sent(found).map((f) => f.path));
+        for (const file of skill.files)
+          if (!kept.has(file.path)) files.push({ path: file.path, change: "removed" });
         if (active)
-          setDiff(
-            createTwoFilesPatch(
-              path,
-              path,
-              visible(skill.content),
-              visible(text),
-              "current",
-              "imported",
-            ),
-          );
+          setChanges({
+            diff:
+              skill.content === text
+                ? ""
+                : createTwoFilesPatch(
+                    path,
+                    path,
+                    visible(skill.content),
+                    visible(text),
+                    "current",
+                    "imported",
+                  ),
+            files,
+          });
       })
       .catch((e) => {
         if (active) setError(problem(e));
@@ -678,7 +736,7 @@ function Changes({ name, text }: { name: string; text: string }) {
     return () => {
       active = false;
     };
-  }, [name, text, retry]);
+  }, [name, found, retry]);
   if (error)
     return (
       <>
@@ -688,16 +746,18 @@ function Changes({ name, text }: { name: string; text: string }) {
         </Button>
       </>
     );
-  return diff ? (
-    <div className="import-scroll" tabIndex={0}>
-      <DiffView diff={diff} />
-    </div>
-  ) : (
-    <div className="import-diff-loading" role="status" aria-label="Loading changes">
-      <span className="skeleton skeleton-line" />
-      <span className="skeleton skeleton-line" />
-      <span className="skeleton skeleton-line short" />
-    </div>
+  if (!changes) return <TextSkeleton label="Loading changes" />;
+  return (
+    <>
+      {changes.diff ? (
+        <div className="import-scroll" tabIndex={0}>
+          <DiffView diff={changes.diff} />
+        </div>
+      ) : (
+        <p className="muted">Same text.</p>
+      )}
+      <FileChanges changes={changes.files} />
+    </>
   );
 }
 

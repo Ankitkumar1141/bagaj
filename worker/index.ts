@@ -41,7 +41,7 @@ export default {
     headers.set("Content-Security-Policy", "frame-ancestors 'none'");
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/")) headers.set("Cache-Control", "no-store");
-    if (path.startsWith("/s/") || path.startsWith("/api/shared/"))
+    if (/^\/(?:s|api\/shared|api\/download)\//.test(path))
       headers.set("X-Robots-Tag", "noindex, nofollow");
     return new Response(response.body, {
       status: response.status,

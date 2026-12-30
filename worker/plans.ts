@@ -2,9 +2,9 @@ import type { Env } from "./index";
 
 export const selfHosted = (env: Pick<Env, "SELF_HOSTED">) => env.SELF_HOSTED === "true";
 export const PLANS = {
-  free: { skills: 25, characters: 150_000 },
-  plus: { skills: 100, characters: 1_000_000 },
-  unlimited: { skills: Infinity, characters: Infinity },
+  free: { skills: 25, characters: 150_000, files: 20 * 1024 * 1024 },
+  plus: { skills: 100, characters: 1_000_000, files: 200 * 1024 * 1024 },
+  unlimited: { skills: Infinity, characters: Infinity, files: Infinity },
 } as const;
 export type Plan = keyof typeof PLANS;
 export const SETTINGS_PLAN_URL = "https://bagaj.io/settings#plan";
@@ -30,16 +30,21 @@ const finite = (n: number) => (Number.isFinite(n) ? n : null);
 export async function getUsage(env: Pick<Env, "DB" | "SELF_HOSTED">, userId: string) {
   const plan = await planFor(env, userId);
   const usage = await env.DB.prepare(
-    "SELECT COUNT(*) AS skills, COALESCE(SUM(length(content)), 0) AS characters FROM skills WHERE userId=?",
+    "SELECT COUNT(*) AS skills, COALESCE(SUM(length(content)), 0) AS characters, (SELECT COALESCE(SUM(size),0) FROM files WHERE userId=?) AS files FROM skills WHERE userId=?",
   )
-    .bind(userId)
-    .first<{ skills: number; characters: number }>();
+    .bind(userId, userId)
+    .first<{ skills: number; characters: number; files: number }>();
   const limits = PLANS[plan];
   return {
     plan,
     skills: usage!.skills,
     characters: usage!.characters,
+    files: usage!.files,
     // JSON has no Infinity: an unlimited plan reports null limits.
-    limits: { skills: finite(limits.skills), characters: finite(limits.characters) },
+    limits: {
+      skills: finite(limits.skills),
+      characters: finite(limits.characters),
+      files: finite(limits.files),
+    },
   };
 }

@@ -49,7 +49,7 @@ A new D1 call or Cloudflare binding used in `worker/` must also work here: `npm 
 - Better Auth tables: `user`, `session`, `account`, `verification`.
 - `skills (id, userId, name, description, content, version, createdAt, updatedAt)`, unique `(userId, name)`.
 - `skill_versions (skillId, version, content, files, source, note, createdAt)`, primary key `(skillId, version)`. `source` is `mcp` or `web`. Every saved version keeps its full text and the list of its files: `files` is a JSON array of `{ path, digest, size }`, sorted by path, without `SKILL.md`.
-- `files (userId, digest, size, createdAt)`, primary key `(userId, digest)`, and `file_parts (userId, digest, part, data)`: the content of the files, once per account, deleted with it (see [Skill files](#skill-files)).
+- `files (userId, digest, size, run, createdAt)`, primary key `(userId, digest)`, and `file_parts (userId, digest, part, data)`: the content of the files, once per account, deleted with it (see [Skill files](#skill-files)).
 - `skill_tests (skillId, number, situation, expected, createdAt)` and `skill_test_results (skillId, number, version, passed, tool, checkedAt)`, deleted with the skill: the corrections kept as tests, and one outcome per test and skill version (see [Skill tests](#skill-tests)).
 - `skill_states (skillId, content, previous, revision, updatedAt)`, primary key `skillId`, deleted with the skill: where things stand for a skill (see [Skill state](#skill-state)). `previous` is the text the last save replaced, `''` when there is none.
 - `skill_contexts (skillId, projects, ais)`, primary key `skillId`, deleted with the skill: where a skill is offered (see [Skill context](#skill-context)). Both are JSON arrays of names.
@@ -113,9 +113,10 @@ A skill is a folder: `SKILL.md` and any file next to it, scripts, templates and 
 - **Stored once per account.** A file is identified by the SHA-256 the server computes on its bytes, so ten versions with the same template store it once. The key starts with the account: two accounts never share a row, and knowing a digest gives nothing.
 - **In the database, not in R2.** One transaction covers the skill and its files, deleting an account or a skill deletes them, and a self-hosted copy has one folder to back up. The bytes are base64 in parts of 999,999 bytes, because D1 holds 2 MB at most per value.
 - **Limits.** 10 MB per file; 511 files and 16 MB per skill with `SKILL.md`, which are Claude's limits. Per account, `limits.files` in `worker/plans.ts` counts every file kept, earlier versions included. bagaj.io also refuses new files when its database reaches 8 GB of the 10 GB D1 allows.
-- **Paths are checked on the server**: relative, `/` as separator, 400 bytes and 10 folders deep at most with the skill's own folder. Refused: an empty, `.` or `..` segment, a control or invisible character, `\`, `:`, a `.git`, `node_modules`, `__MACOSX` or `.DS_Store` segment, any file named `SKILL.md`, and two paths that a Mac or Windows would write to the same place (`Run.sh` and `run.sh`, or `a` and `a/b`).
+- **Paths are checked on the server**: relative, `/` as separator, 400 bytes and 10 folders deep at most with the skill's own folder. Refused: an empty, `.` or `..` segment, one that ends with a dot or a space (Windows drops them), a control or invisible character, `\`, `:`, a `.git`, `node_modules`, `__MACOSX` or `.DS_Store` segment, any file named `SKILL.md`, and two paths that a Mac or Windows would write to the same place (`Run.sh` and `run.sh`, or `a` and `a/b`).
 - **Served as bytes.** Always `application/octet-stream`, as an attachment, `nosniff`: a stored HTML or SVG never opens as a page of bagaj.io. The site shows a text file as plain text.
-- **Deletion.** A file that no version of the account uses is erased with the next import or deletion.
+- **Scripts are marked, not blocked.** The server keeps in `run` whether the first bytes say that a computer can run the file (`#!`, a Windows, Linux or Mac program); the site adds the names it knows (`.sh`, `.py`, `Makefile`…). It decides what is shown first and warned about, nothing else.
+- **Deletion.** A file that no version of the account uses is erased with the next import or deletion, and when an import is refused for lack of room.
 
 What an AI gets:
 

@@ -3,9 +3,18 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { api, ApiError, relative, type Share } from "@/lib/api";
-import { findContacts, findSecrets, visible } from "@/lib/import";
+import {
+  findContacts,
+  findSecrets,
+  MAX_SCAN,
+  pool,
+  scriptsOf,
+  textOf,
+  visible,
+} from "@/lib/import";
 import { Badge, Button } from "@/components/ui/primitives";
 import { ErrorLine } from "@/components/ErrorLine";
+import { FileList, Fold, Warning } from "@/components/SkillFiles";
 import { count, problem, SkillText, validName } from "@/ImportPage";
 import { CopyBlock } from "@/Landing";
 
@@ -263,24 +272,28 @@ const LOOKS = {
   phone: "a phone number",
 };
 
-const flags = (content: string) =>
-  [...findSecrets(content), ...findContacts(content)].sort((a, b) => a.line - b.line);
-
-function Flags({ content }: { content: string }) {
-  const found = flags(content);
-  if (!found.length) return null;
+function flags(content: string, file?: string) {
   const lines = content.split(/\r?\n/);
+  return [...findSecrets(content), ...findContacts(content)]
+    .sort((a, b) => a.line - b.line)
+    .map(({ line, kind }) => ({ file, line, kind, text: lines[line - 1].trim() }));
+}
+
+function Flags({ found }: { found: ReturnType<typeof flags> }) {
+  if (!found.length) return null;
   return (
     <div className="import-secret">
       <TriangleAlert size={17} aria-hidden="true" />
       <div>
         <ul>
-          {found.slice(0, 5).map(({ line, kind }) => {
-            const text = [...lines[line - 1].trim()];
+          {found.slice(0, 5).map(({ file, line, kind, text }) => {
+            const chars = [...text];
             return (
-              <li key={`${line}-${kind}`}>
-                Line {line} looks like {LOOKS[kind]}:
-                <code>{visible(text.slice(0, 120).join("")) + (text.length > 120 ? "…" : "")}</code>
+              <li key={`${file}-${line}-${kind}`}>
+                {file ? `${file}, line` : "Line"} {line} looks like {LOOKS[kind]}:
+                <code>
+                  {visible(chars.slice(0, 120).join("")) + (chars.length > 120 ? "…" : "")}
+                </code>
               </li>
             );
           })}
@@ -291,31 +304,58 @@ function Flags({ content }: { content: string }) {
   );
 }
 
+/** The skills as they would be shared, each text file read once to find secrets and contacts. */
+async function review(names: string[]) {
+  const all = await Promise.all(
+    names.map(async (name) => {
+      if (!validName.test(name)) return { name, skill: null };
+      try {
+        return { name, skill: (await api.skill(name)).skill };
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return { name, skill: null };
+        throw e;
+      }
+    }),
+  );
+  const skills = all.flatMap(({ skill }) => {
+    if (!skill) return [];
+    const bytes = new Map<string, Uint8Array>();
+    return {
+      ...skill,
+      scripts: scriptsOf(skill.files),
+      found: flags(skill.content),
+      bytes,
+      read: async (path: string) =>
+        bytes.get(path) ?? (await api.skillFile(skill.name, path, skill.version)),
+    };
+  });
+  await pool(
+    skills.flatMap((skill) => skill.files.map((file) => ({ skill, ...file }))),
+    async ({ skill, path, size }) => {
+      if (size > MAX_SCAN) return;
+      const data = await skill.read(path);
+      skill.bytes.set(path, data);
+      const text = textOf(data);
+      if (text !== null) skill.found.push(...flags(text, path));
+    },
+  );
+  return { skills, missing: all.filter((x) => !x.skill).map((x) => x.name) };
+}
+
 function Preview({ names, onCreated }: { names: string[]; onCreated: () => void }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
-  const loaded = useLoad(() =>
-    Promise.all(
-      names.map(async (name) => {
-        if (!validName.test(name)) return { name, skill: null };
-        try {
-          return { name, skill: (await api.skill(name)).skill };
-        } catch (e) {
-          if (e instanceof ApiError && e.status === 404) return { name, skill: null };
-          throw e;
-        }
-      }),
-    ),
-  );
+  const loaded = useLoad(() => review(names));
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, []);
-  const missing = loaded.data?.filter((x) => !x.skill).map((x) => x.name) ?? [];
-  const skills = loaded.data?.flatMap((x) => x.skill ?? []) ?? [];
-  const flagged = skills.some((s) => flags(s.content).length > 0);
+  const missing = loaded.data?.missing ?? [];
+  const skills = loaded.data?.skills ?? [];
+  const flagged = skills.some((s) => s.found.length > 0);
+  const scripts = skills.reduce((n, s) => n + s.scripts.size, 0);
 
   async function create() {
     setBusy(true);
@@ -346,8 +386,8 @@ function Preview({ names, onCreated }: { names: string[]; onCreated: () => void 
             Check before you share
           </h1>
           <p>
-            Anyone with the link can read the name, description and full text of{" "}
-            {count(names.length, "skill")}, as they are now.
+            Anyone with the link can read and download the text and all files of{" "}
+            {count(names.length, "skill")}, with name and description, as they are now.
           </p>
           <p className="muted">
             Not included: state, history, checks, tests, image, your name and your email.
@@ -357,21 +397,40 @@ function Preview({ names, onCreated }: { names: string[]; onCreated: () => void 
       {loaded.error ? (
         <LoadError error={loaded.error} retry={loaded.reload} />
       ) : !loaded.data ? (
-        <SkeletonRows label="Loading texts" />
+        <SkeletonRows label="Loading texts and files" />
       ) : missing.length ? (
         <p className="error" role="alert">
           There is no skill named {missing.join(", ")}. Go back and choose again.
         </p>
       ) : (
         <ul className="import-list">
-          {skills.map(({ name, version, content }) => (
-            <li className="card import-row" key={name}>
+          {skills.map((skill) => (
+            <li className="card import-row" key={skill.name}>
               <div className="title-line">
-                <h2>{name}</h2>
-                <Badge>v{version}</Badge>
+                <h2>{skill.name}</h2>
+                <Badge>v{skill.version}</Badge>
               </div>
-              <Flags content={content} />
-              <SkillText text={content} open={skills.length <= 3} />
+              <Flags found={skill.found} />
+              {skill.scripts.size > 0 && (
+                <Warning>
+                  {count(skill.scripts.size, "script")}. The other person’s AI can run{" "}
+                  {skill.scripts.size === 1 ? "it" : "them"} on their computer.
+                </Warning>
+              )}
+              <SkillText text={skill.content} open={skills.length <= 3} />
+              {skill.files.length > 0 && (
+                <Fold
+                  summary={count(skill.files.length, "file")}
+                  initial={skill.scripts.size > 0 && scripts <= 3}
+                >
+                  <FileList
+                    files={skill.files}
+                    scripts={skill.scripts}
+                    read={skill.read}
+                    openScripts={scripts <= 3}
+                  />
+                </Fold>
+              )}
             </li>
           ))}
         </ul>

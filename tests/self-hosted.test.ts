@@ -150,7 +150,7 @@ test("self-hosted accounts can save 26 skills", async (t) => {
   }
   const usage: any = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
   assert.equal(usage.plan, "unlimited");
-  assert.deepEqual(usage.limits, { skills: null, characters: null });
+  assert.deepEqual(usage.limits, { skills: null, characters: null, files: null });
   assert.equal(usage.skills, 26);
   assert.equal(await planFor({ DB: f.DB, SELF_HOSTED: "false" }, "missing"), "free");
 });
