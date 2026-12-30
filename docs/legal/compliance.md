@@ -52,7 +52,7 @@ Decision 13 was recorded on 2 December while this research ran. A paid consumer 
 
 | # | Gap | Fix | Owner | Detail |
 |---|---|---|---|---|
-| X1 | Account deletion works only by email. Skill texts export in one click since 28 December 2026; state, checks, tests, images and settings still go by email. | Add "Delete my account" in Settings. | builder | §2.8 |
+| X1 | Account deletion works only by email. Skill texts export in one click since 28 December 2026, with their files since 30 December 2026; state, checks, tests, images and settings still go by email. | Add "Delete my account" in Settings. | builder | §2.8 |
 | X2 | Expired sessions keep the IP address and user agent with no purge. | Delete expired `session`, `oauth_codes` and `oauth_tokens` rows on a schedule. | builder | §2.7 |
 | X3 | The terms set no minimum age. | Add "You must be at least 15 years old". | copywriter | §2.9 |
 | X4 | Email addresses are not verified and there is no password reset. | Add email verification and reset when an email sender is chosen. | builder | §2.10 |
@@ -158,7 +158,7 @@ Google's own rules ask for the same disclosure: "You must disclose all user data
 
 | Data | Actual retention | Evidence | Stated in the privacy page? |
 |---|---|---|---|
-| Account, skills, versions, settings, skill state (current text and the one before), skill checks (choice, version, AI app, dates; the result written without the skill passes through and is not stored), skill tests (situation, expected result, outcome per version, AI app, dates; the answers pass through and are not stored) | Until deletion | Schema, `ON DELETE CASCADE` on every user table | Yes |
+| Account, skills, their files, versions, settings, skill state (current text and the one before), skill checks (choice, version, AI app, dates; the result written without the skill passes through and is not stored), skill tests (situation, expected result, outcome per version, AI app, dates; the answers pass through and are not stored) | Until deletion | Schema, `ON DELETE CASCADE` on every user table | Yes |
 | Sign-in session (with IP and user agent) | Expires 7 days after last use | No session setting in `worker/index.ts`; Better Auth default: "The session expires after 7 days by default" and is extended when used (<https://www.better-auth.com/docs/concepts/session-management>) | Says only "sessions expire" |
 | Access tokens / refresh tokens | 1 hour / 60 days | `worker/oauth.ts` lines 276–290 | Yes |
 | Request logs (Cloudflare Workers Logs) | 3 days on Workers Free, 7 days on Workers Paid. The page announces a pricing change from 1 December 2026; recheck the retention figure before printing it. | <https://developers.cloudflare.com/workers/observability/logs/workers-logs/>; `observability.enabled: true` in `wrangler.jsonc` | Says "kept by Cloudflare under its own retention rules" |
@@ -169,9 +169,9 @@ Google's own rules ask for the same disclosure: "You must disclose all user data
 
 **Rule, verified.** Reply "without undue delay and in any event within one month of receipt of the request" (Art. 12(3)). Portability covers data the person "has provided to a controller, in a structured, commonly used and machine-readable format" when the basis is a contract (Art. 20(1)).
 
-**Already done.** The privacy page promises one month. A skill is a Markdown file in an open format, so portability is easy. The user can delete a skill and disconnect an app in the interface (`DELETE /api/skills/:name`, `DELETE /api/connections/:clientId`).
+**Already done.** The privacy page promises one month. A skill is a folder in an open format (a Markdown file and the files next to it), so portability is easy. The user can delete a skill and disconnect an app in the interface (`DELETE /api/skills/:name`, `DELETE /api/connections/:clientId`).
 
-**Missing (X1).** `GET /api/export` gives the text of all skills. `worker/api.ts` has no route to delete the account or to export the state, checks, tests, images and settings. Those go through an email to z@havesomecode.io. That is lawful and fine for 10 users. It becomes manual work as the user count grows.
+**Missing (X1).** `GET /api/export` gives the text and files of all skills. `worker/api.ts` has no route to delete the account or to export the state, checks, tests, images and settings. Those go through an email to z@havesomecode.io. That is lawful and fine for 10 users. It becomes manual work as the user count grows.
 
 ### 2.9 Children
 
@@ -324,7 +324,7 @@ Source: Regulation (EU) 2024/1689, <http://publications.europa.eu/resource/celex
 
 **Does Bagaj have obligations? Inference: none today.**
 
-- Bagaj stores and serves text. It calls no model and infers nothing (IDEA.md decision 1, "Backpack stores, the user's agent writes"; no model call exists in `worker/`). It is not an AI system and HaveSomeCode is not its provider.
+- Bagaj stores and serves text and files, and runs none of them. It calls no model and infers nothing (IDEA.md decision 1, "Backpack stores, the user's agent writes"; no model call exists in `worker/`). It is not an AI system and HaveSomeCode is not its provider.
 - The transparency duties of Art. 50(1) (tell people they talk to an AI) and Art. 50(2) (mark generated content "in a machine-readable format") fall on "Providers" of the AI systems: Anthropic, OpenAI, Google.
 - Art. 50(4) asks deployers to disclose AI-generated text only when it is "published with the purpose of informing the public on matters of public interest", and not where the content "has undergone a process of human review or editorial control and where a natural or legal person holds editorial responsibility". Personal users are outside the deployer definition. The terms already tell users: "Check texts before you send or publish them."
 - AI literacy (Art. 4) concerns HaveSomeCode only as a user of AI tools for its own work. Since Regulation 2026/1744 the duty is to "take measures to support the development of AI literacy", and it "does not require providers or deployers to guarantee any specific level".
@@ -418,7 +418,7 @@ Controller: [legal name and address, see L1], trading as HaveSomeCode. Contact: 
 | Purpose | Create the account, sign the user in, answer requests | Store the user's skills and serve them to the AI apps the user connects | Keep sessions, protect accounts, diagnose errors |
 | Legal basis | Contract (Art. 6(1)(b)) | Contract (Art. 6(1)(b)) | Legitimate interest (Art. 6(1)(f)) |
 | People | Users | Users; other people a user mentions in a skill | Users and visitors |
-| Data | Name, email, password hash, Google account identifier and profile picture, settings | Skill text, version history, state, checks, tests and image, share links, connected app name, connection date, last-used date, hashed tokens | Session IP address and user agent, Cloudflare request logs |
+| Data | Name, email, password hash, Google account identifier and profile picture, settings | Skill text and files, version history, state, checks, tests and image, share links, connected app name, connection date, last-used date, hashed tokens | Session IP address and user agent, Cloudflare request logs |
 | Recipients | Cloudflare (processor); Google when the user chooses Google sign-in | Cloudflare (processor); the AI provider the user connects; anyone holding a link the user created | Cloudflare (processor) |
 | Transfers outside the EU | Cloudflare, Inc. (US): Data Privacy Framework and standard contractual clauses in Cloudflare's DPA | Same; AI provider in the US at the user's request | Same |
 | Retention | Until account deletion [plus any legal retention, question 1] | Until the user deletes the skill or the account; access tokens 1 hour, refresh tokens 60 days | Sessions 7 days after last use; logs 3 days |
