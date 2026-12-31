@@ -52,6 +52,8 @@ Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowle
 
 When your agent loads a skill, the skill, its files and its state are sent to the AI provider you connected (Claude, ChatGPT, Gemini or another). From that point the provider's own terms and privacy policy apply. We do not control what the provider does with them.
 
+According to [Anthropic's connector documentation](https://claude.com/docs/connectors/building/skills), Anthropic scans skills from directory connectors and from custom connectors in Enterprise organizations that have security scanning enabled. When a changed skill version is loaded, the scan fetches its listed files from the connector; it can take several minutes and can block loading. This does not mean that ordinary non-directory connector traffic is scanned. If native loading is unavailable or blocked, Bagaj's `get_skill` tool remains available; using it does not mean that a scan passed.
+
 ## Who receives your data
 
 - **Cloudflare** hosts Bagaj and processes the requests made to it, including the request logs it keeps, the visit counts, the usage events and the failure reports.
