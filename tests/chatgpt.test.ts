@@ -66,4 +66,6 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
     (await tools.get_settings.handler({}, {})).structuredContent;
   assert.match((await settings(chatgpt)).writing, /personal data.*AI patterns to avoid.*## State/);
   assert.match((await settings(claude)).writing, /AI patterns to avoid/);
+  // Seen in evals: Claude saved a channel rule without reading get_settings.
+  assert.match(tools("claude").save_skill.description, /Extends my-voice/);
 });
