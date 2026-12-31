@@ -455,3 +455,26 @@ test("the tool says that nothing is saved yet, and how to send the folder", asyn
   }>();
   assert.equal(row!.tokenHash, sha(answer.upload.split("/").at(-1)));
 });
+
+test("storing a large file does not get slower with each file the account already has", async (t) => {
+  const f = await setup(t),
+    prepare = (query: string) => {
+      if (query.startsWith("INSERT INTO file_parts")) sql = query;
+      return f.DB.prepare(query);
+    };
+  let sql = "";
+  Object.assign(f.env, {
+    DB: {
+      prepare,
+      batch: (all: D1PreparedStatement[]) => f.DB.batch(all),
+      exec: (query: string) => f.DB.exec(query),
+    },
+  });
+  assert.equal((await f.send(await f.link(), await folder({ "a.txt": "a" }))).status, 200);
+  const { results } = await f.DB.prepare("EXPLAIN QUERY PLAN " + sql)
+    .bind("[]", "u")
+    .all<{ detail: string }>();
+  // The megabyte sent is read once, then its file is found by its key; the other way round overloads D1.
+  assert.match(results[0].detail, /^SCAN j /);
+  assert.match(results[1].detail, /^SEARCH f .*digest=\?/);
+});

@@ -135,10 +135,11 @@ export async function saveFiles(
           "INSERT INTO files(userId,digest,size,run,createdAt) SELECT ?,json_extract(value,'$.digest'),json_extract(value,'$.size'),json_extract(value,'$.run'),? FROM json_each(?) WHERE (SELECT COALESCE(SUM(size),0) FROM files WHERE userId=?)+?<=? ON CONFLICT DO NOTHING",
         )
         .bind(userId, Date.now(), JSON.stringify(rows), userId, total, limit),
+      // CROSS JOIN keeps this order: SQLite would otherwise read the megabyte sent once per file of the account.
       ...parts.map((some) =>
         db
           .prepare(
-            "INSERT INTO file_parts(userId,digest,part,data) SELECT f.userId,f.digest,json_extract(j.value,'$.part'),json_extract(j.value,'$.data') FROM json_each(?) j JOIN files f ON f.userId=? AND f.digest=json_extract(j.value,'$.digest') WHERE true ON CONFLICT DO NOTHING",
+            "INSERT INTO file_parts(userId,digest,part,data) SELECT f.userId,f.digest,json_extract(j.value,'$.part'),json_extract(j.value,'$.data') FROM json_each(?) j CROSS JOIN files f ON f.userId=? AND f.digest=json_extract(j.value,'$.digest') WHERE true ON CONFLICT DO NOTHING",
           )
           .bind(JSON.stringify(some), userId),
       ),
