@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build bagaj-eval:latest from a local worker copy; TEXT and INSTRUCTIONS select variants.
+# Build bagaj-eval:latest from a local worker copy; TEXT, INSTRUCTIONS and CLIENT select variants.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -19,4 +19,4 @@ python3 -I "$here/image/variant.py" "$ctx/source/worker/mcp.ts" "$text" "$instru
 rm -f "$ctx/worker/index.js.map" "$ctx/worker/README.md"
 rm -rf "$ctx/source"
 echo "Building local image: text=$text instructions=$instructions"
-sg docker -c "docker build -q -t bagaj-eval:latest '$ctx'"
+sg docker -c "docker build -q --build-arg BAGAJ_CLIENT='${CLIENT:-}' -t bagaj-eval:latest '$ctx'"

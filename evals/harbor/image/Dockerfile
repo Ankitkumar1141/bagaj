@@ -9,6 +9,9 @@ COPY worker/ worker/
 COPY migrations/ migrations/
 COPY server.mjs entrypoint.sh evallib.py ./
 RUN chmod +x entrypoint.sh && echo '{}' > seed.json
+# The OAuth client name picks the tool texts Bagaj serves (worker/analytics.ts aiTool).
+ARG BAGAJ_CLIENT=
+ENV BAGAJ_CLIENT=$BAGAJ_CLIENT
 WORKDIR /app
 ENTRYPOINT ["/opt/bagaj/entrypoint.sh"]
 CMD ["sleep", "infinity"]

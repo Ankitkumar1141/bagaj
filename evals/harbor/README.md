@@ -10,6 +10,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
+CLIENT="Claude Code" ./build-image.sh              # same, serving the texts Bagaj keeps for that client (claude, chatgpt, codex…)
 sg docker -c "./run.sh claude-code base-cc"        # 12 tasks, results in jobs/base-cc/
 N=3 ./run.sh claude-code check-cc skill-check-useful skill-check-useless skill-check-loaded   # one conversation per task: a job of their own
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task

@@ -49,7 +49,7 @@ if (fresh) {
       .bind(user, "QA", "qa@example.test", new Date(now).toISOString(), new Date(now).toISOString()),
     db
       .prepare("INSERT INTO oauth_clients(clientId,clientName,redirectUris,createdAt) VALUES(?,?,?,?)")
-      .bind("eval-client", seed.clientName ?? "eval", "[]", now),
+      .bind("eval-client", process.env.BAGAJ_CLIENT || seed.clientName || "eval", "[]", now),
     db
       .prepare(
         "INSERT INTO oauth_tokens(id,userId,clientId,resource,accessTokenHash,refreshTokenHash,accessExpiresAt,refreshExpiresAt,createdAt) VALUES(?,?,?,?,?,?,?,?,?)",
