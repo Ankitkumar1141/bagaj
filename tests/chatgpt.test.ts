@@ -70,4 +70,9 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
   assert.match(tools("claude").list_skills.description, /notOffered.*asks for it by name/);
   // Seen in evals: Claude saved a channel rule without reading get_settings.
   assert.match(tools("claude").save_skill.description, /Extends my-voice/);
+  // Attested at the Claude directory: descriptions state facts, they give no order.
+  assert.match(
+    tools("claude").save_skill.description,
+    /how a skill is written, useful before saving\./,
+  );
 });
