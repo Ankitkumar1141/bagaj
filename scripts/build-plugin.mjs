@@ -20,6 +20,7 @@ for (const k of ["authorizationUrl", "tokenUrl", "registrationUrl"])
   if (!auth[k]?.startsWith("https://")) fail(`mcp.json auth.${k} is required by the dashboard`);
 const cases = oa.review.test_cases;
 if (cases.positive.length !== 5 || cases.negative.length !== 3) fail("need exactly 5 positive and 3 negative cases");
+if (!oa.review.demo_recording_url?.startsWith("https://")) fail("review.demo_recording_url is required for an MCP review");
 for (const f of [ui.logo, ui.composerIcon]) if (!existsSync("plugin/" + f)) fail(`missing ${f}`);
 if (/test_credentials|reviewer_instructions|clientSecret|password/i.test(JSON.stringify(manifest) + readFileSync("plugin/mcp.json", "utf8")))
   fail("credentials must not be in the package");
