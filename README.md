@@ -85,7 +85,7 @@ Let your AI save feedback and show you the change, or ask you first. Short verba
 
 ## Objective
 
-By 31 January 2027, 10 people each have a « my voice » skill and have used it on at least 3 real texts.
+By 31 January 2027, 10 people each have a skill whose usefulness they have verified on a real task.
 
 ## Self-host and develop
 
