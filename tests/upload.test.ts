@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { zipStream } from "../worker/zip";
 import worker from "../worker/index";
@@ -268,6 +272,20 @@ for (const mode of ["disconnect", "revoke"] as const) {
     assert.equal((await f.send(path, body)).status, 404);
   });
 }
+
+test("a large image zipped with the command Bagaj gives is saved", async (t) => {
+  const f = await setup(t),
+    dir = await mkdtemp(join(tmpdir(), "bagaj-")),
+    image = randomBytes(5 * 1024 * 1024);
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, "tool"));
+  await writeFile(join(dir, "tool/SKILL.md"), text("new"));
+  await writeFile(join(dir, "tool/image.png"), image);
+  execFileSync("python3", ["-m", "zipfile", "-c", "tool-new.zip", "tool/"], { cwd: dir });
+  const result = await f.send(await f.link(), await readFile(join(dir, "tool-new.zip")));
+  assert.equal(result.status, 200, result.body.message);
+  assert.deepEqual(await f.files(), { "image.png": sha(image) });
+});
 
 test("a hostile or incomplete ZIP saves nothing", async (t) => {
   const f = await setup(t);

@@ -70,13 +70,10 @@ async function readFolder(zip: Uint8Array) {
   try {
     entries = readZip(zip, (data, limit) => {
       try {
-        return new Uint8Array(inflateRawSync(data, { maxOutputLength: limit + 1 }));
+        // Older workerd refuses a valid file when the cap is its exact size; readZip checks the size itself.
+        return new Uint8Array(inflateRawSync(data, { maxOutputLength: limit + 65536 }));
       } catch (e) {
-        throw new Error(
-          (e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE"
-            ? tooLarge(limit)
-            : "This ZIP entry is corrupted.",
-        );
+        throw new Error(e instanceof RangeError ? tooLarge(limit) : "This ZIP entry is corrupted.");
       }
     });
   } catch (e) {

@@ -204,10 +204,12 @@ export function readZip(
         if (flags & 1) throw new Error("This ZIP entry is encrypted and cannot be read.");
         if (method !== 0 && method !== 8)
           throw new Error("This ZIP entry uses an unsupported compression method.");
-        // Deflate never makes a text much longer: more input than this cannot fit the limit.
-        if (compressed > limit + 1024) throw new Error(tooLarge(limit));
+        // Deflate adds a few bytes per block to what it cannot compress (about 0.03 % with Python's zipfile):
+        // more input than this cannot fit the limit.
+        if (compressed > limit + (limit >> 8) + 1024) throw new Error(tooLarge(limit));
         if (method && inflate) {
           const result = inflate(bytes.subarray(dataStart, dataStart + compressed), limit);
+          if (result.length > limit) throw new Error(tooLarge(limit));
           if (crc32(result) !== crc || result.length !== uncompressed)
             throw new Error("This ZIP entry is corrupted.");
           return result;
