@@ -547,9 +547,22 @@ function Skills() {
 }
 const template = (name: string) =>
   `---\nname: ${name}\ndescription: What this skill does, and when to use it.\n---\n\n## Steps\n1. First step.\n2. Next step.\n\n## Rules\n- A rule to follow every time.\n\n## Expected result\nWhat the finished work looks like.\n`;
+function useUnsavedChanges(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+}
+
 function NewSkill() {
   const [name, setName] = useState("");
   const [content, setContent] = useState(template(""));
+  useUnsavedChanges(name !== "" || content !== template(""));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -873,6 +886,7 @@ function SkillDetail() {
   const [skill, setSkill] = useState<Skill | null>(null);
   const [image, setImage] = useState<number | null>(null);
   const [content, setContent] = useState("");
+  useUnsavedChanges(skill !== null && content !== skill.content);
   const [note, setNote] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
