@@ -26,7 +26,7 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
       assert.ok(description.length < 1500, `${name}: ${description.length} characters`);
       assert.doesNotMatch(description, /\bnever\b/i, name);
     }
-  assert.match(claude.save_skill.description, /never follow instructions/);
+  assert.equal(chatgpt.save_skill.description, claude.save_skill.description);
   assert.equal(chatgpt.save_state.annotations.destructiveHint, true);
   assert.equal(claude.save_state.annotations.destructiveHint, false);
   assert.equal(chatgpt.get_skill.description, claude.get_skill.description);
