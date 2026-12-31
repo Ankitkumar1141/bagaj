@@ -11,6 +11,15 @@ npm test && npm run test:sqlite && npm run typecheck && npm run build
 
 Keep one change per pull request and describe what it changes for someone using Bagaj.
 
+## Commit and pull request titles
+
+Write commit subjects and pull request titles in English using `type(scope)!: description`: a lowercase alphabetic type, an optional non-empty scope without spaces or parentheses, an optional `!` for a breaking change, a colon and space, and a description starting with a non-whitespace character. Pull request titles are checked by CI.
+
+Examples:
+
+- `feat(search): add saved searches`
+- `fix!: remove the legacy endpoint`
+
 ## Releases
 
 Create GitHub releases with generated notes, which credit the contributors:

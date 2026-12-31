@@ -1,0 +1,24 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate conventional PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        shell: bash
+        run: |
+          pattern='^[a-z]+(\([^()[:space:]]+\))?!?: [^[:space:]].*$'
+          if [[ "$PR_TITLE" != *$'\n'* && "$PR_TITLE" != *$'\r'* && "$PR_TITLE" =~ $pattern ]]; then
+            exit 0
+          fi
+          echo 'PR title must use type(scope)!: description with a lowercase type and a non-empty description.' >&2
+          exit 1
