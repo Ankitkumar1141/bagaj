@@ -309,8 +309,8 @@ ChatGPT web (Plus, model shown « 6.2 Sol High »), by hand on bagaj.io with the
 | Claude Code | 2/3 | 1/4 | 2/2 |
 | Codex | - | 1/1 | - |
 
-- The first wording made the `save_skill` description about 40 characters longer. « One rule per point » then started after the 2,048th character, where Claude Code may stop reading, and two rules about one point appeared in 2 runs out of 4. The shipped wording is shorter than the one before this change. The cause is likely, not proven: too few runs. Keep that rule before the 2,048th character.
-- The version before also failed once, by not bringing up the two refund rules. A third run of the shipped wording stopped on an error and is not counted.
+- The first wording made the `save_skill` description about 30 characters longer. That pushed « One rule per point » from character 2,014 to about 2,046, and Claude Code may stop reading at 2,048. Two rules about one point appeared in 2 runs out of 4. The shipped wording is shorter than the one before this change. The cause is likely, not proven: too few runs. Keep that rule before the 2,048th character.
+- The version before also failed once, by not bringing up the two refund rules. A third run of the shipped wording stopped before the agent started (failed download) and is not counted.
 - Real sessions on a local copy, outside Harbor, with a script, a template and a 60 KB image: each AI saved a version and the other one put the exact bytes on disk. When the user asked for a change and not for a save, neither saved; Claude Code offered to, Codex did not. On a stale copy, Claude Code put the change on top of the newer version and said so.
 - Codex blocks the network in its default sandbox: the user must allow the command that sends the folder.
 - Small sample. The Claude app, ChatGPT, Copilot CLI and Gemini CLI were not run. The other tasks were not run.
