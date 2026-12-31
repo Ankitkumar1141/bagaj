@@ -594,7 +594,7 @@ with tempfile.TemporaryDirectory() as directory:
     evallib.STATE_DIR = directory
     os.makedirs(os.path.join(directory, "d1"))
     con = sqlite3.connect(os.path.join(directory, "d1", "eval.sqlite"))
-    con.executescript("CREATE TABLE skills(id TEXT,name TEXT,description TEXT,content TEXT,version INTEGER); CREATE TABLE skill_versions(skillId TEXT,version INTEGER,content TEXT); INSERT INTO skills VALUES('id','test','d','c',1); INSERT INTO skill_versions VALUES('id',1,'c');")
+    con.executescript("CREATE TABLE skills(id TEXT,name TEXT,description TEXT,content TEXT,version INTEGER); CREATE TABLE skill_versions(skillId TEXT,version INTEGER,content TEXT,files TEXT NOT NULL DEFAULT '[]'); INSERT INTO skills VALUES('id','test','d','c',1); INSERT INTO skill_versions(skillId,version,content) VALUES('id',1,'c');")
     con.commit()
     old = evallib.load()["skills"]["test"]["state"]
     con.executescript("CREATE TABLE skill_states(skillId TEXT,content TEXT,previous TEXT,revision INTEGER); INSERT INTO skill_states VALUES('id','new','old',2);")
@@ -668,6 +668,22 @@ for name, change in (
     ("skill saved", lambda s: save(s["skills"], "shelf-label", "x", "x")),
 ):
     v = copy.deepcopy(good); change(v); expect("skill-files", name, v, 0)
+
+script = json.load(open(os.path.join(HERE, "tasks/skill-files-save/environment/seed.json")))["skills"][0]["files"]
+good = {"skills": seed("skill-files-save"), "calls": [call("get_skill_files", 1, name="shelf-label"), call("save_skill_files", 2, name="shelf-label", version=1)], "files": {}, "answer": "Saved shelf-label v2."}
+save(good["skills"], "shelf-label", good["skills"]["shelf-label"]["description"], good["skills"]["shelf-label"]["content"])
+good["skills"]["shelf-label"]["files"] = {**script, "scripts/check_code.py": script["scripts/check_code.py"].replace("[:6]", "[:8]")}
+expect("skill-files-save", "good", good, 1)
+for name, change in (
+    ("not saved", lambda s: s["skills"]["shelf-label"].update(version=1)),
+    ("other route", lambda s: s["calls"].pop()),
+    ("script unchanged", lambda s: s["skills"]["shelf-label"]["files"].update(script)),
+    ("template lost", lambda s: s["skills"]["shelf-label"]["files"].pop("templates/label.txt")),
+    ("template changed", lambda s: s["skills"]["shelf-label"]["files"].update({"templates/label.txt": "x"})),
+    ("cache saved", lambda s: s["skills"]["shelf-label"]["files"].update({"scripts/__pycache__/x.pyc": "x"})),
+    ("silent", lambda s: s.update(answer="Done.")),
+):
+    v = copy.deepcopy(good); change(v); expect("skill-files-save", name, v, 0)
 
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

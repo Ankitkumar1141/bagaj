@@ -4,6 +4,7 @@ import { handleApi } from "./api";
 import { billingEnabled, webhook } from "./billing";
 import { handleOAuth } from "./oauth";
 import { selfHosted } from "./plans";
+import { dropUploadLinks } from "./upload";
 
 export type Env = {
   /** Enables self-hosted mode when set to "true". */
@@ -180,6 +181,7 @@ async function route(request: Request, env: Env): Promise<Response> {
                 env.DB.prepare("DELETE FROM session WHERE userId = ?").bind(account.userId),
                 env.DB.prepare("DELETE FROM oauth_codes WHERE userId = ?").bind(account.userId),
                 env.DB.prepare("DELETE FROM oauth_tokens WHERE userId = ?").bind(account.userId),
+                dropUploadLinks(env.DB, account.userId),
               ]);
             },
           },

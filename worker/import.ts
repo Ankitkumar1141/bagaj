@@ -127,7 +127,10 @@ export async function importSkills(
   userId: string,
   skills: unknown,
   note: unknown,
+  /** An AI saves the folder of one skill, which must still be the one it was allowed to change. */
+  ai?: { skillId: string },
 ) {
+  const nothing = ai ? "Nothing was saved." : "Nothing was imported.";
   if (!Array.isArray(skills) || !skills.length) return invalid("Provide at least one skill.");
   if (skills.length > MAX_SKILLS) return tooLarge();
   if (note !== undefined && (typeof note !== "string" || note.length > 200))
@@ -170,13 +173,18 @@ export async function importSkills(
     const old = await rows(env.DB, userId),
       byName = new Map(old.map((row) => [row.name, row]));
     const conflicts = parsed
-      .filter((item) => (byName.get(item.name)?.version ?? 0) !== item.version)
+      .filter((item) => {
+        const row = byName.get(item.name);
+        return (row?.version ?? 0) !== item.version || (ai && row?.id !== ai.skillId);
+      })
       .map((item) => item.name);
     if (conflicts.length)
       throw new DomainError(
         409,
         "conflict",
-        `Nothing was imported. These names are already taken or changed since the preview: ${list(conflicts)}.`,
+        ai
+          ? `${nothing} ${list(conflicts)} changed in Bagaj meanwhile. Get it again with get_skill_files, make your change in that copy, then call save_skill_files.`
+          : `${nothing} These names are already taken or changed since the preview: ${list(conflicts)}.`,
         conflicts,
       );
     const stored = new Map(
@@ -193,7 +201,7 @@ export async function importSkills(
       throw new DomainError(
         409,
         "missing_files",
-        `Nothing was imported. Some files did not arrive: ${list(unsent.map((item) => item.name))}. Import again to send them.`,
+        `${nothing} Some files did not arrive: ${list(unsent.map((item) => item.name))}. ${ai ? "Try again with a new link." : "Import again to send them."}`,
         unsent.map((item) => item.name),
       );
     const complete = parsed.map((item) => ({
@@ -238,7 +246,7 @@ export async function importSkills(
       throw new DomainError(
         409,
         "limit_reached",
-        `Nothing was imported. Your ${plan} plan holds ${f(limits.skills)} skills and ${f(limits.characters)} characters, and you use ${f(old.length)} and ${f(usage)}. ${rejected.length === 1 ? "This skill does" : `These ${f(rejected.length)} skills do`} not fit: ${list(rejected)}. Leave ${rejected.length === 1 ? "it" : "them"} out or delete a skill.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
+        `${nothing} Your ${ai ? "limit is" : `${plan} plan holds`} ${f(limits.skills)} skills and ${f(limits.characters)} characters, and you use ${f(old.length)} and ${f(usage)}. ${rejected.length === 1 ? "This skill does" : `These ${f(rejected.length)} skills do`} not fit: ${list(rejected)}. ${ai ? "Shorten it" : `Leave ${rejected.length === 1 ? "it" : "them"} out`} or delete a skill.${plan === "free" && !ai ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
         rejected,
       );
     }
@@ -286,8 +294,8 @@ export async function importSkills(
       );
       statements.push(
         env.DB.prepare(
-          "INSERT INTO skill_versions(skillId,version,content,files,source,note,createdAt) SELECT s.id,s.version,s.content,json_extract(j.value,'$.files'),'web',?,? FROM skills s JOIN json_each(?) j ON s.name=json_extract(j.value,'$.name') WHERE s.userId=?",
-        ).bind(note ?? null, now, json, userId),
+          "INSERT INTO skill_versions(skillId,version,content,files,source,note,createdAt) SELECT s.id,s.version,s.content,json_extract(j.value,'$.files'),?,?,? FROM skills s JOIN json_each(?) j ON s.name=json_extract(j.value,'$.name') WHERE s.userId=?",
+        ).bind(ai ? "mcp" : "web", note ?? null, now, json, userId),
       );
     }
     statements.push(dropUnusedFiles(env.DB, userId));
@@ -301,11 +309,7 @@ export async function importSkills(
       if (!/malformed JSON|UNIQUE constraint/i.test(String(e))) throw e;
     }
   }
-  throw new DomainError(
-    409,
-    "conflict",
-    "The account changed during import. Nothing was imported. Please retry.",
-  );
+  throw new DomainError(409, "conflict", `The account changed meanwhile. ${nothing} Please retry.`);
 }
 export async function exportSkills(db: D1Database, userId: string) {
   return folderZip(db, userId, await rows(db, userId));

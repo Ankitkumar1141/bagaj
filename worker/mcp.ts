@@ -10,6 +10,7 @@ import { addTest, getTests, parseTest, recordResults, testLimit } from "./tests"
 import { getUsage } from "./plans";
 import { downloadLink, readFile, type SkillFile } from "./files";
 import { filterSkills, patchContext } from "./context";
+import { uploadLink } from "./upload";
 import {
   getCleanup,
   mayOfferCleanup,
@@ -486,7 +487,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
     {
       title: "Read a skill's files",
       description:
-        "Reads the scripts, templates and other files that come with a skill, when your app does not give them to you, and puts them on disk to run a script. Without `path`: the list of files and a link to the whole folder as a ZIP, valid 10 minutes, for an app that has a terminal. With `path`: the text of one file, by pages of 30,000 characters; pass `offset` to read on. Bagaj never runs a file. If your app cannot run a script, tell the user, and never say that you ran one you did not run. You cannot add or change a file: the user does it by importing the folder again on the site." +
+        "Reads the scripts, templates and other files that come with a skill, when your app does not give them to you, and puts them on disk to run a script. Without `path`: the list of files and a link to the whole folder as a ZIP, valid 10 minutes, for an app that has a terminal. With `path`: the text of one file, by pages of 30,000 characters; pass `offset` to read on. Bagaj never runs a file. If your app cannot run a script, tell the user, and never say that you ran one you did not run. When you changed a file and the user agrees to keep the change, save the folder with save_skill_files." +
         untrusted +
         untrustedFiles,
       inputSchema: z
@@ -580,7 +581,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
     {
       title: "Save a skill",
       description:
-        'Saves a skill as a full SKILL.md text (YAML front matter with name and description, then Markdown). Each save adds a new version; earlier versions stay readable with get_skill. Saving an identical text creates no version. This tool updates the SKILL.md text; accompanying files stay unchanged. To add or change an accompanying file, the user imports the folder again on the site. Saves are refused past the plan limits (number of skills, total characters); the error says which. Use it to create a skill for any kind of task the user explains (named after the task, for example `campaign-brief` or `meeting-report`), to create `my-voice` from the user\'s texts, and to record lasting preferences from their feedback, following the update mode from get_settings. Before creating one, check that list_skills returns its name in neither `skills` nor `notOffered`: saving under an existing name replaces that skill\'s text. The description says what the skill does and when to use it: it is all another AI sees when choosing. Rules: (1) `my-voice` quotes, word for word, the user\'s greeting or the word they address readers with (even an informal or lowercase one) and their sign-off (a few words each); when excerpts are off, no other phrase of their texts is copied, not even as a quoted example: describe it or invent a new example, and ends with a section titled exactly `## AI patterns to avoid`; (2) never store personal data (names of other people or clients, phone numbers, addresses); (3) a rule for one channel only (LinkedIn posts, client emails, newsletters) goes in `my-voice-<channel>` (for example `my-voice-linkedin-post`, created if missing, its description contains "Extends my-voice") and `my-voice` stays unchanged; (4) when the user corrects your work with a lasting preference ("never write X again", "from now on, decisions come first"), even as a short statement without asking you to remember it, read the skill that covers the task, change or add the rule in place, save it, then fix the work. One rule per point: when the skill already covers it, change that rule and any line that says the opposite about it, and never add a second rule that repeats it. Pass `test` with it, and follow `next` in the result; (5) keep every skill general: steps, decision rules and expected result, without the details of the case at hand; what changes with use (progress, dates, decisions) goes in save_state, never in the skill; (6) during a clean-up (skill_cleanup), save only the changes the user accepted, even in auto mode; outside a clean-up too, never merge, remove or move a rule the user is not correcting without their yes; (7) when the task has something to follow from one conversation to the next, offer a section titled exactly `## State` that says what to keep. After saving, show the user the returned diff in a diff code block, with the new version number and the returned url.' +
+        'Saves a skill as a full SKILL.md text (YAML front matter with name and description, then Markdown). Each save adds a new version; earlier versions stay readable with get_skill. Saving an identical text creates no version. This tool updates the SKILL.md text; accompanying files stay unchanged. To add, change or remove an accompanying file, use save_skill_files instead: it saves the text and the files together. Saves are refused past the plan limits (number of skills, total characters); the error says which. Use it to create a skill for any kind of task the user explains (named after the task, for example `campaign-brief` or `meeting-report`), to create `my-voice` from the user\'s texts, and to record lasting preferences from their feedback, following the update mode from get_settings. Before creating one, check that list_skills returns its name in neither `skills` nor `notOffered`: saving under an existing name replaces that skill\'s text. The description says what the skill does and when to use it: it is all another AI sees when choosing. Rules: (1) `my-voice` quotes, word for word, the user\'s greeting or the word they address readers with (even an informal or lowercase one) and their sign-off (a few words each); when excerpts are off, no other phrase of their texts is copied, not even as a quoted example: describe it or invent a new example, and ends with a section titled exactly `## AI patterns to avoid`; (2) never store personal data (names of other people or clients, phone numbers, addresses); (3) a rule for one channel only (LinkedIn posts, client emails, newsletters) goes in `my-voice-<channel>` (for example `my-voice-linkedin-post`, created if missing, its description contains "Extends my-voice") and `my-voice` stays unchanged; (4) when the user corrects your work with a lasting preference ("never write X again", "from now on, decisions come first"), even as a short statement without asking you to remember it, read the skill that covers the task, change or add the rule in place, save it, then fix the work. One rule per point: when the skill already covers it, change that rule and any line that says the opposite about it, and never add a second rule that repeats it. Pass `test` with it, and follow `next` in the result; (5) keep every skill general: steps, decision rules and expected result, without the details of the case at hand; what changes with use (progress, dates, decisions) goes in save_state, never in the skill; (6) during a clean-up (skill_cleanup), save only the changes the user accepted, even in auto mode; outside a clean-up too, never merge, remove or move a rule the user is not correcting without their yes; (7) when the task has something to follow from one conversation to the next, offer a section titled exactly `## State` that says what to keep. After saving, show the user the returned diff in a diff code block, with the new version number and the returned url.' +
         untrusted,
       inputSchema: z
         .object({
@@ -694,6 +695,62 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
           isError: true,
           content: [
             { type: "text", text: e instanceof Error ? e.message : "Could not save the skill." },
+          ],
+        };
+      }
+    },
+  );
+  server.registerTool(
+    "save_skill_files",
+    {
+      title: "Save a skill's folder",
+      description:
+        "Saves the whole folder of an existing skill (SKILL.md, scripts, templates, images) as one new version, after you added, changed or removed one of its files. It returns a link and the command that sends the folder, so it needs an app with a terminal. For a change in the SKILL.md text alone, use save_skill. When you changed a file of a saved skill, offer to save it: call this tool only once the user agrees, in every update mode, `auto` included, because they asked you to save the change in Bagaj or said yes after you named the files that change. Work in a copy of the skill's current folder: get_skill_files gives a link to it, with its `version`. When the user's own folder comes from somewhere else, compare it with that copy first and tell the user what differs. If the skill changed in Bagaj since that version, nothing is saved and nothing is overwritten. Never put a password, a key or personal data in the folder. If your app has no terminal or no access to the network, say so: the user can import the folder on the site." +
+        untrusted +
+        untrustedFiles,
+      inputSchema: z
+        .object({
+          name: skillName(),
+          version: z
+            .number()
+            .int()
+            .positive()
+            .describe(
+              "Version your copy of the folder comes from, as returned by get_skill_files or get_skill. Never guess it",
+            ),
+          note: z
+            .string()
+            .optional()
+            .describe("Optional short note on what changed, 200 characters at most"),
+          secretsConfirmed: z
+            .boolean()
+            .optional()
+            .describe(
+              "true only after Bagaj refused lines that look like a key or a password, and the user looked at them and said that they are not secret",
+            ),
+        })
+        .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ name, version, note, secretsConfirmed = false }) => {
+      try {
+        const link = await uploadLink(env, userId, name, version, note, secretsConfirmed);
+        return result({
+          name,
+          version,
+          ...link,
+          next: `Nothing is saved yet. (1) Put the whole folder in a new ZIP: SKILL.md and every file, changed or not, because a file left out is removed from the new version. Leave out caches and anything that is not part of the skill. For example, from the directory that contains the folder: python3 -m zipfile -c ${name}-new.zip ${name}/ (2) Send it: curl -sS -T ${name}-new.zip "${link.upload}" (3) Read the answer: it says which version was saved, or why nothing was. Follow its \`message\`. The link works once, for 10 minutes; after a refusal, call save_skill_files again. If your app blocks the network, ask the user to allow the command. Do not show this link to anyone else.`,
+        });
+      } catch (e) {
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: e instanceof Error ? e.message : "Could not prepare the save." },
           ],
         };
       }

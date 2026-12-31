@@ -55,21 +55,39 @@ export function fileChanges(before: Named[], after: Named[]) {
   );
 }
 
-export async function saveFile(
+export const sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+
+/** Keeps the files of one skill, or the only one a browser sends. Those the account has already cost nothing. */
+export async function saveFiles(
   env: Pick<Env, "DB" | "SELF_HOSTED">,
   userId: string,
-  bytes: Uint8Array<ArrayBuffer>,
+  contents: Uint8Array<ArrayBuffer>[],
+  source: "web" | "mcp",
 ) {
-  if (bytes.length > MAX_FILE)
+  if (contents.some((bytes) => bytes.length > MAX_FILE))
     throw new DomainError(413, "too_large", "A file must be 10 MB or smaller.");
   const db = env.DB,
-    digest = Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex"),
-    saved = { digest, size: bytes.length };
-  const stored = () =>
-    db.prepare("SELECT 1 FROM files WHERE userId=? AND digest=?").bind(userId, digest).all();
-  const known = await stored();
-  if (known.results.length) return saved;
-  if (known.meta.size_after > FULL)
+    saved: { digest: string; size: number }[] = [],
+    unsaved = new Map<string, Uint8Array<ArrayBuffer>>();
+  for (const bytes of contents) {
+    const digest = await sha256(bytes);
+    saved.push({ digest, size: bytes.length });
+    unsaved.set(digest, bytes);
+  }
+  const stored = async (digests: string[]) => {
+    const { results, meta } = await db
+      .prepare(
+        "SELECT digest FROM files WHERE userId=? AND digest IN (SELECT value FROM json_each(?))",
+      )
+      .bind(userId, JSON.stringify(digests))
+      .all<{ digest: string }>();
+    return { digests: results.map((row) => row.digest), size: meta.size_after };
+  };
+  const known = await stored([...unsaved.keys()]);
+  for (const digest of known.digests) unsaved.delete(digest);
+  if (!unsaved.size) return saved;
+  if (known.size > FULL)
     throw new DomainError(
       507,
       "storage_full",
@@ -78,53 +96,78 @@ export async function saveFile(
   const plan = await planFor(env, userId),
     // D1 cannot bind Infinity.
     limit = Math.min(PLANS[plan].files, Number.MAX_SAFE_INTEGER);
-  const statements = [
-    db
-      .prepare(
-        "INSERT INTO files(userId,digest,size,run,createdAt) SELECT ?,?,?,?,? WHERE (SELECT COALESCE(SUM(size),0) FROM files WHERE userId=?)+?<=? ON CONFLICT DO NOTHING",
-      )
-      .bind(
-        userId,
+  // One transaction carries as much as the largest file; D1 counts the queries of a request, so small files share theirs.
+  const groups: [string, Uint8Array<ArrayBuffer>][][] = [];
+  let room = 0;
+  for (const file of unsaved) {
+    if (file[1].length > room || !groups.length) {
+      groups.push([]);
+      room = MAX_FILE;
+    }
+    groups.at(-1)!.push(file);
+    room -= file[1].length;
+  }
+  for (const group of groups) if (!(await saveGroup(group))) return refuse();
+  return saved;
+
+  async function saveGroup(group: [string, Uint8Array<ArrayBuffer>][]) {
+    const total = group.reduce((n, [, bytes]) => n + bytes.length, 0),
+      rows = group.map(([digest, bytes]) => ({
         digest,
-        bytes.length,
-        runnable(bytes) ? 1 : 0,
-        Date.now(),
-        userId,
-        bytes.length,
-        limit,
-      ),
-  ];
-  for (let part = 0; part === 0 || part * PART < bytes.length; part++)
-    statements.push(
+        size: bytes.length,
+        run: runnable(bytes) ? 1 : 0,
+      })),
+      parts: { digest: string; part: number; data: string }[][] = [];
+    let left = 0;
+    for (const [digest, bytes] of group)
+      for (let part = 0; part === 0 || part * PART < bytes.length; part++) {
+        const data = bytes.subarray(part * PART, (part + 1) * PART);
+        if (data.length > left || !parts.length) {
+          parts.push([]);
+          left = PART;
+        }
+        parts.at(-1)!.push({ digest, part, data: Buffer.from(data).toString("base64") });
+        left -= data.length;
+      }
+    const statements = [
       db
         .prepare(
-          "INSERT INTO file_parts(userId,digest,part,data) SELECT userId,digest,?,? FROM files WHERE userId=? AND digest=? ON CONFLICT DO NOTHING",
+          "INSERT INTO files(userId,digest,size,run,createdAt) SELECT ?,json_extract(value,'$.digest'),json_extract(value,'$.size'),json_extract(value,'$.run'),? FROM json_each(?) WHERE (SELECT COALESCE(SUM(size),0) FROM files WHERE userId=?)+?<=? ON CONFLICT DO NOTHING",
         )
-        .bind(
-          part,
-          Buffer.from(bytes.subarray(part * PART, (part + 1) * PART)).toString("base64"),
-          userId,
-          digest,
-        ),
-    );
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await db.batch(statements);
-    if ((await stored()).results.length) return saved;
-    // Files sent for an import that never finished.
-    await dropUnusedFiles(db, userId, Date.now() - 3_600_000).run();
+        .bind(userId, Date.now(), JSON.stringify(rows), userId, total, limit),
+      ...parts.map((some) =>
+        db
+          .prepare(
+            "INSERT INTO file_parts(userId,digest,part,data) SELECT f.userId,f.digest,json_extract(j.value,'$.part'),json_extract(j.value,'$.data') FROM json_each(?) j JOIN files f ON f.userId=? AND f.digest=json_extract(j.value,'$.digest') WHERE true ON CONFLICT DO NOTHING",
+          )
+          .bind(JSON.stringify(some), userId),
+      ),
+    ];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await db.batch(statements);
+      if ((await stored(group.map(([digest]) => digest))).digests.length === group.length)
+        return true;
+      // Files sent for an import that never finished.
+      await dropUnusedFiles(db, userId, Date.now() - 3_600_000).run();
+    }
+    return false;
   }
-  // Nothing of this import will be saved: free what it already sent, so that a smaller one fits.
-  await dropUnusedFiles(db, userId).run();
-  const used = await db
-    .prepare("SELECT COALESCE(SUM(size),0) AS size FROM files WHERE userId=?")
-    .bind(userId)
-    .first<{ size: number }>();
-  const mb = (n: number) => (n / 1048576).toFixed(1).replace(/\.0$/, "");
-  throw new DomainError(
-    409,
-    "limit_reached",
-    `Nothing was imported. Your ${plan} plan holds ${mb(limit)} MB of files. You use ${mb(used!.size)} MB, and this import does not fit in what is left. Files of earlier versions count. Leave a skill out or delete one.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
-  );
+  async function refuse(): Promise<never> {
+    // Nothing of this import will be saved: free what it already sent, so that a smaller one fits.
+    await dropUnusedFiles(db, userId).run();
+    const used = await db
+      .prepare("SELECT COALESCE(SUM(size),0) AS size FROM files WHERE userId=?")
+      .bind(userId)
+      .first<{ size: number }>();
+    const mb = (n: number) => (n / 1048576).toFixed(1).replace(/\.0$/, "");
+    throw new DomainError(
+      409,
+      "limit_reached",
+      source === "mcp"
+        ? `Nothing was saved. Your limit is ${mb(limit)} MB of files. You use ${mb(used!.size)} MB, and this folder does not fit in what is left. Files of earlier versions count. Take a file out of the folder or delete a skill.`
+        : `Nothing was imported. Your ${plan} plan holds ${mb(limit)} MB of files. You use ${mb(used!.size)} MB, and this import does not fit in what is left. Files of earlier versions count. Leave a skill out or delete one.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
+    );
+  }
 }
 
 /** Reads the parts by groups, so that a large file never comes in one answer of the database. */

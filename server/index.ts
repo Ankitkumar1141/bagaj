@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { extname, join } from "node:path";
 import worker, { type Env } from "../worker/index";
+import { MAX_UPLOAD } from "../worker/import-limits";
 import { d1 } from "./d1";
 import { migrate, openDatabase } from "./database";
 
@@ -122,7 +123,10 @@ const server = createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (/^\/api\/(?:import|files)/.test(req.url) ? 12 : 2) * 1024 * 1024) {
+        const limit = req.url.startsWith("/api/upload/")
+          ? MAX_UPLOAD
+          : (/^\/api\/(?:import|files)/.test(req.url) ? 12 : 2) * 1024 * 1024;
+        if (size > limit) {
           res.writeHead(413, { "content-type": "application/json", connection: "close" });
           res.end(JSON.stringify({ error: "too_large", message: "Request body is too large." }));
           return;

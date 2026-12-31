@@ -78,6 +78,10 @@ Stack is Node / React
     Agent's choices, open to change: files are stored in the same database as the skills, once per account when the same file appears in several versions or skills. Free holds 20 MB of files, Plus 200 MB, earlier versions included (`worker/plans.ts`). Before sharing, the sender sees every script; before adding, the recipient is warned that the skill contains some.
     Estimated hosting cost (Cloudflare D1, prices read on 30 December 2026): the first 5 GB of the account are included, then $0.75 per GB and per month. Files take a third more room in the database than on disk, so a full Free account costs at most $0.02 a month and a full Plus account $0.20. One database holds 10 GB, about 370 full Free accounts: Bagaj refuses new files at 8 GB, before the skills themselves are at risk. Moving the files to R2 ($0.015 per GB) is the next step if use gets near it.
 
+41. **An AI saves the files it changed.** Approved by the owner on 30 December 2026 (« Oui, go »). After Claude Code or Codex changes a skill's script, template or image, it saves the whole folder to Bagaj as one new version, with the user's agreement. Until then only `SKILL.md` could be saved from an AI, and files needed an import.
+    Out of scope: a program that watches local folders, hooks, `AGENTS.md`, `config.toml`. A file edited by hand still needs an import, or a request to the AI.
+    Agent's choices, open to change: the AI sends a ZIP to a link that works once and for 10 minutes, so images arrive unchanged; the user's agreement is asked for in `auto` update mode too, because a script runs on a computer; a save is refused when Bagaj changed in the meantime, and when a new line looks like a key or a password until the user says that it is not.
+
 ## Roadmap (not validated, no work started)
 
 - **Open core for Business:** team features (shared brand voice, SSO, admin) in an `ee/` folder under a commercial licence, built when a real team asks for them.

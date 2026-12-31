@@ -61,6 +61,8 @@ Once a month, or after ten corrections, your AI offers to clean up: rules that r
 
 Import skills from a ZIP, a folder or a public GitHub repository, with a preview before anything is saved. Export all of them as a ZIP with one folder per skill, which Claude Code and Codex read as is. A skill keeps its whole folder: scripts, templates and images come in, get a version with the text and go out unchanged. Bagaj never runs a script; your AI does, if its app allows it.
 
+When Claude Code or Codex changes a script, a template or an image, say yes and it saves the whole folder as one new version. Nothing is overwritten if the skill changed in Bagaj in the meantime. If you edit a file yourself, ask your AI to save it or import the folder again.
+
 ### Share a skill with a link
 
 Pick the skills and send the link. The other person reads them, scripts included, and adds their own copy. You can revoke the link; copies already added stay with their owner. State, history, tests and image are never included.

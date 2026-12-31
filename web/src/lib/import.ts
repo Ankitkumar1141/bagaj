@@ -9,6 +9,8 @@ import {
   MAX_TEXT_BYTES,
   MAX_ZIP,
 } from "../../../worker/import-limits";
+import { MAX_SCAN, findSecrets, textOf, type Secret } from "../../../worker/secrets";
+export { MAX_SCAN, findSecrets, textOf };
 
 export type FoundFile = {
   /** Relative to the skill's folder. */
@@ -25,7 +27,7 @@ export type Found = {
   text: string | null;
   problem: string | null;
   files: FoundFile[];
-  secrets: { line: number; kind: "key" | "password"; file?: string }[];
+  secrets: (Secret & { file?: string })[];
 };
 type SourceFile = {
   path: string;
@@ -35,34 +37,10 @@ type SourceFile = {
 };
 class SourceError extends Error {}
 const limit = 65536;
-/** Larger files are not searched for keys, passwords or contacts. */
-export const MAX_SCAN = 1024 * 1024;
 const skillPath = (path: string) => /(?:^|\/)skill\.md$/i.test(path);
 const folder = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
 
-// Every repetition is bounded: these run on up to 5 MB of text nobody checked.
-const KEY =
-  /\bsk-[\w-]{20,}|\b(?:sk_live_|rk_live_|ghp_|gho_|ghs_|github_pat_|glpat-)[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\bxox[baprs]-[\w-]{10,}|\beyJ[\w-]{5,2000}\.[\w-]{5,4000}\.[\w-]{5,}|-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----/;
-const URL_PASSWORD = /\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s/:@]{1,200}:[^\s/@]{1,200}@/i;
-const ASSIGNMENT =
-  /(?:^|[^a-z])(password|passwd|pwd|mdp|mot de passe|api[ _-]?key|cl[ée][ _-]api|token|secret)["'*`]{0,3}\s{0,20}[:=][\s*`]*("[^"]*"|'[^']*'|[^\s,;]+)/i;
-const PLACEHOLDER = /^(?:<|\$|\{\{|your[-_ ]|xxx|\*{3}|\.{3}|example|process\.env|os\.environ)/i;
-
-/** Lines that look like a key or a password. The value itself is never returned. */
-export function findSecrets(text: string): Found["secrets"] {
-  return text.split(/\r?\n/).flatMap((line, i): Found["secrets"] => {
-    if (KEY.test(line)) return [{ line: i + 1, kind: "key" }];
-    if (URL_PASSWORD.test(line)) return [{ line: i + 1, kind: "password" }];
-    const [, label, raw] = ASSIGNMENT.exec(line) ?? [];
-    if (!raw) return [];
-    const quoted = /^["']/.test(raw),
-      value = quoted ? raw.slice(1, -1) : raw;
-    if (!value || PLACEHOLDER.test(value)) return [];
-    if (!quoted && (value.length < 6 || !/\d/.test(value))) return [];
-    return [{ line: i + 1, kind: /^(?:p|m)/i.test(label) ? "password" : "key" }];
-  });
-}
 const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@((?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24})/gi;
 const EXAMPLE_DOMAIN = /(?:^|\.)example\.(?:com|org|net)$|\.(?:example|test|invalid)$/i;
 // International, French (one same separator throughout) and US ways of writing a number.
@@ -120,16 +98,6 @@ export async function pool<T>(items: T[], run: (item: T) => Promise<void>, width
         }
     }),
   );
-}
-
-/** The content of a text file; null when it is not one. */
-export function textOf(bytes: Uint8Array) {
-  if (bytes.includes(0)) return null;
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return null;
-  }
 }
 
 const reason = (e: unknown) => {

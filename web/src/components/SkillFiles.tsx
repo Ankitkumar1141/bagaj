@@ -236,7 +236,7 @@ export function SkillFilesTab({ skill }: { skill: Skill }) {
     return (
       <div className="files-tab">
         <p>This skill is only a text.</p>
-        {again("To add files, import its folder.")}
+        {again("To add files, ask Claude Code or Codex, or import its folder.")}
       </div>
     );
   return (
@@ -246,7 +246,7 @@ export function SkillFilesTab({ skill }: { skill: Skill }) {
         {size(files.reduce((n, f) => n + f.size, 0))}
       </p>
       <FileList key={version} files={files} scripts={scriptsOf(files)} read={read} />
-      {again("To change them, import the folder again.")}
+      {again("To change them, ask Claude Code or Codex, or import the folder again.")}
     </div>
   );
 }

@@ -8,8 +8,9 @@ import { getChecks } from "./checks";
 import { getTests, deleteTest } from "./tests";
 import { consent, validateRequest } from "./oauth";
 import { previewImport, importSkills, exportSkills } from "./import";
-import { openDownload, readFile, saveFile } from "./files";
+import { openDownload, readFile, saveFiles } from "./files";
 import { MAX_FILE } from "./import-limits";
+import { dropUploadLinks, saveUpload } from "./upload";
 import { createShare, listShares, readShare, readSharedFile, revokeShare } from "./shares";
 import {
   DomainError,
@@ -47,6 +48,16 @@ export async function handleApi(
     if (path.startsWith("/api/download/") && method === "GET") {
       const { name, zip } = await openDownload(env, path.slice("/api/download/".length));
       return attachment(zip, `${name}.zip`);
+    }
+    // Public: the link stands for the account, and nothing else of the request is trusted.
+    if (path.startsWith("/api/upload/") && method === "PUT") {
+      const { userId, ...saved } = await saveUpload(
+        env,
+        path.slice("/api/upload/".length),
+        request,
+      );
+      if (saved.changed) await track(env, "skill_updated", userId, { detail: "mcp" });
+      return Response.json(saved);
     }
     if (path.startsWith("/api/shared/") && method === "GET")
       return Response.json(await readShare(env.DB, path.slice("/api/shared/".length)));
@@ -110,9 +121,13 @@ export async function handleApi(
     if (path === "/api/files" && method === "PUT") {
       if (Number(request.headers.get("content-length")) > MAX_FILE)
         throw new DomainError(413, "too_large", "A file must be 10 MB or smaller.");
-      return Response.json(
-        await saveFile(env, user.id, new Uint8Array(await request.arrayBuffer())),
+      const [saved] = await saveFiles(
+        env,
+        user.id,
+        [new Uint8Array(await request.arrayBuffer())],
+        "web",
       );
+      return Response.json(saved);
     }
     if (path === "/api/export" && method === "GET")
       return new Response(await exportSkills(env.DB, user.id), {
@@ -166,6 +181,8 @@ export async function handleApi(
           user.id,
           clientId,
         ),
+        // A link does not say which app asked for it.
+        dropUploadLinks(env.DB, user.id),
       ]);
       return Response.json({ ok: true });
     }

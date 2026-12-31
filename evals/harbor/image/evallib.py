@@ -3,6 +3,7 @@
 A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) and calls
 `main(check)`. `state` is a plain dict so test_checks.py can grade synthetic variants:
   skills: {name: {"description", "content", "version", "versions": [content v1, v2, ...],
+                  "files": {path: text} of the current version (absent in runs saved before 31 December 2026),
                   "state": {"content", "previous", "revision"} or None}}
   calls:  [{"tool", "arguments", "isError", "at", "status"}] in call order; skill://<name>/SKILL.md
           resources/read entries become native_skill calls. Native reads contain text, not state.
@@ -13,6 +14,7 @@ A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) a
   tests:  [{"skill", "situation", "expected", "results": {"<version>": passed}}] rows of skill_tests
 """
 
+import base64
 import difflib
 import glob
 import json
@@ -103,7 +105,13 @@ def load(files=()):
                     (sid,),
                 )
             ]
+            listed = con.execute("SELECT files FROM skill_versions WHERE skillId=? AND version=?", (sid, version)).fetchone()
+            contents = {
+                file["path"]: b"".join(base64.b64decode(data) for (data,) in con.execute("SELECT data FROM file_parts WHERE digest=? ORDER BY part", (file["digest"],))).decode("utf-8", "replace")
+                for file in json.loads(listed[0] if listed else "[]")
+            }
             skills[name] = {
+                "files": contents,
                 "description": description,
                 "content": content,
                 "version": version,
