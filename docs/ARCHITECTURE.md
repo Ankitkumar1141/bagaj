@@ -275,7 +275,7 @@ They stay for the AIs without the extension, and for everything the extension do
 
 | Tool | Annotations | Input | Result |
 | --- | --- | --- | --- |
-| `list_skills` (List skills) | readOnly true, destructive false, idempotent true, openWorld false | — | skills (name, description, version) + settings + usage + `cleanup` |
+| `list_skills` (List skills) | readOnly true, destructive false, idempotent true, openWorld false | — | skills (name, description, version) + settings + usage without the plan's name + `cleanup` |
 | `get_skill` (Read a skill) | readOnly true, destructive false, idempotent true, openWorld false | `{ name, version? }` | the full `SKILL.md` text, its version and, when the skill has files, `files: [{ path, size }]`; for a skill with a `## State` section, also `state: { content, revision, updatedAt, next }` |
 | `get_skill_files` (Read a skill's files) | readOnly true, destructive false, idempotent true, openWorld false | `{ name, version?, path?, offset? }` | without `path`: the list and a 10-minute link to the folder as a ZIP; with it: the text of that file, by pages of 30,000 characters (see [Skill files](#skill-files)) |
 | `save_skill` (Save a skill) | readOnly false, destructive false, idempotent false, openWorld false | `{ name, content, note?, test? }` | version, `changed`, and the diff as a ```diff block, plus the skill's web URL; adds a version unless text is identical; `test` keeps the correction as a [test](#skill-tests); `next` says what to do after it, when there is something |

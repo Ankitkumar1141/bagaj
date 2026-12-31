@@ -113,6 +113,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
     },
     async ({ project }) => {
       const cleanup = await getCleanup(env.DB, userId);
+      const { plan: _plan, ...usage } = await getUsage(env, userId);
       const allSkills = await listSkills(env.DB, userId);
       const offered = await filterSkills(env.DB, userId, tool, allSkills, project);
       const offeredNames = new Set(offered.map((skill) => skill.name));
@@ -129,7 +130,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
         skills: offered.map(({ name, description, version }) => ({ name, description, version })),
         ...(notOffered.length ? { notOffered } : {}),
         settings: await getSettings(env.DB, userId),
-        usage: await getUsage(env, userId),
+        usage,
       });
     },
   );
