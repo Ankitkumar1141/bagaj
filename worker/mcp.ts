@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { countMcpCall, track } from "./analytics";
+import { chatgptDescriptions, writing } from "./chatgpt";
 import { startCheck, readCheck, recordVerdict } from "./checks";
 import type { Env } from "./index";
 import { instructions as baseInstructions } from "./instructions";
@@ -69,12 +70,15 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
   const register = server.registerTool.bind(server);
   server.registerTool = ((
     name: string,
-    config: unknown,
+    config: { description: string },
     handler: (...args: unknown[]) => Promise<{ isError?: boolean }>,
   ) =>
     register(
       name,
-      config as never,
+      {
+        ...config,
+        description: (tool === "chatgpt" && chatgptDescriptions[name]) || config.description,
+      } as never,
       (async (...args: unknown[]) => {
         let outcome: "ok" | "error" = "error";
         try {
@@ -754,6 +758,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
       const settings = await getSettings(env.DB, userId);
       return result({
         ...settings,
+        ...(tool === "chatgpt" ? { writing } : {}),
         meaning:
           "updateMode auto: save lasting changes right away and show the diff. updateMode confirm: show the proposed change and save only after the user agrees. excerpts true: short verbatim excerpts of the user's writing samples, without personal data, are allowed. excerpts false: apart from the greeting and sign-off, never copy a phrase of more than 3 words from their writing samples, not even as a quoted example; describe the habit or invent a new example. cleanupFrequency: how often Bagaj says a clean-up of the skills is due (weekly, monthly, or sooner after 10 saved corrections; off: never).",
       });
