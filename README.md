@@ -99,6 +99,12 @@ docker compose up -d
 
 Your copy has one owner, no plan and no limit, and sends nothing to bagaj.io. [docs/self-host.md](docs/self-host.md) covers the HTTPS address that Claude and ChatGPT on the web need, backups and updates, installing on Cloudflare instead, optional Google sign-in, local development and CI deploys.
 
+## Contributors
+
+<a href="https://github.com/Zacaria/bagaj/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Zacaria/bagaj" alt="Contributors to bagaj">
+</a>
+
 ## Licence
 
 Copyright (C) 2026 HAVESOMECODE.
