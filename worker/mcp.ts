@@ -722,7 +722,12 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
             .describe("Revision returned by get_skill; 0 when nothing is recorded yet"),
         })
         .strict(),
-      annotations: { ...readAnnotations, readOnlyHint: false },
+      // Only one earlier state is kept, so OpenAI's review counts a save as destructive.
+      annotations: {
+        ...readAnnotations,
+        readOnlyHint: false,
+        destructiveHint: tool === "chatgpt",
+      },
     },
     async ({ name, content, revision }) => {
       try {

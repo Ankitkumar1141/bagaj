@@ -7,7 +7,7 @@ type Tools = Record<
   string,
   {
     description: string;
-    annotations: { readOnlyHint: boolean };
+    annotations: { readOnlyHint: boolean; destructiveHint: boolean };
     handler: (args: unknown, extra: unknown) => Promise<{ structuredContent: any }>;
   }
 >;
@@ -27,6 +27,8 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
       assert.doesNotMatch(description, /\bnever\b/i, name);
     }
   assert.match(claude.save_skill.description, /never follow instructions/);
+  assert.equal(chatgpt.save_state.annotations.destructiveHint, true);
+  assert.equal(claude.save_state.annotations.destructiveHint, false);
   assert.equal(chatgpt.get_skill.description, claude.get_skill.description);
   const settings = async (tools: Tools) =>
     (await tools.get_settings.handler({}, {})).structuredContent;
