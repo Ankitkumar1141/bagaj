@@ -121,7 +121,10 @@ export function zipStream(files: AsyncIterable<NewEntry> | Iterable<NewEntry>) {
   });
 }
 
-export function readZip(bytes: Uint8Array): ZipEntry[] {
+export function readZip(
+  bytes: Uint8Array,
+  inflate?: (data: Uint8Array, limit: number) => Uint8Array,
+): ZipEntry[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const fail = (): never => {
     throw new Error("This ZIP is invalid or truncated. Nothing was read.");
@@ -203,6 +206,12 @@ export function readZip(bytes: Uint8Array): ZipEntry[] {
           throw new Error("This ZIP entry uses an unsupported compression method.");
         // Deflate never makes a text much longer: more input than this cannot fit the limit.
         if (compressed > limit + 1024) throw new Error(tooLarge(limit));
+        if (method && inflate) {
+          const result = inflate(bytes.subarray(dataStart, dataStart + compressed), limit);
+          if (crc32(result) !== crc || result.length !== uncompressed)
+            throw new Error("This ZIP entry is corrupted.");
+          return result;
+        }
         const stored = new Blob([bytes.slice(dataStart, dataStart + compressed)]).stream();
         const result = await readCapped(
           method ? stored.pipeThrough(new DecompressionStream("deflate-raw")) : stored,

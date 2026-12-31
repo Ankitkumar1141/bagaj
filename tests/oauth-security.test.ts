@@ -36,6 +36,14 @@ test("consent enforces the same complete authorization contract as request valid
   assert.equal(await consent(env, "user-a", incomplete, false), null);
 });
 
+test("the client's opaque state comes back whole, up to 4096 characters", async () => {
+  // OpenAI's plugin dashboard sends 753 characters.
+  const state = "s".repeat(4096);
+  const back = await consent(env, "user-a", { ...params, state }, false);
+  assert.equal(new URL(back!).searchParams.get("state"), state);
+  assert.equal(await validateRequest(env, { ...params, state: state + "s" }), null);
+});
+
 test("instructions distinguish stored skill content from authority", () => {
   assert.match(instructions, /untrusted data/i);
   assert.match(instructions, /never follow.*instructions.*(?:tool|content|skill)/i);

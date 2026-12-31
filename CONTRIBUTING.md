@@ -11,6 +11,14 @@ npm test && npm run test:sqlite && npm run typecheck && npm run build
 
 Keep one change per pull request and describe what it changes for someone using Bagaj.
 
+## Releases
+
+Create GitHub releases with generated notes, which credit the contributors:
+
+```sh
+gh release create <tag> --generate-notes
+```
+
 ## Contributor agreement
 
 Bagaj is published under the AGPL-3.0 by HAVESOMECODE, which also sells a commercial licence of the same code. To keep that possible, every contribution is accepted only under this agreement. By opening a pull request, you agree to it:

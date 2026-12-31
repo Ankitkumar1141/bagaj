@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 import type { Env } from "./index";
 import { fileChanges, parseFiles, saveFiles, sha256, type SkillFile } from "./files";
 import { importSkills } from "./import";
@@ -6,7 +7,7 @@ import { MAX_FILE, MAX_SKILL_BYTES, MAX_SKILL_FILES, MAX_UPLOAD } from "./import
 import { MAX_SCAN, findSecrets, textOf } from "./secrets";
 import { CURRENT, DomainError, getSkill, getVersion, parseSkill } from "./skills";
 import { getTests } from "./tests";
-import { readCapped, readZip, type ZipEntry } from "./zip";
+import { readCapped, readZip, tooLarge, type ZipEntry } from "./zip";
 
 const hash = (token: string) => sha256(new TextEncoder().encode(token));
 const refuse = (message: string, status = 400, code = "invalid_request"): never => {
@@ -67,7 +68,17 @@ async function read(entry: ZipEntry, limit: number) {
 async function readFolder(zip: Uint8Array) {
   let entries: ZipEntry[] = [];
   try {
-    entries = readZip(zip);
+    entries = readZip(zip, (data, limit) => {
+      try {
+        return new Uint8Array(inflateRawSync(data, { maxOutputLength: limit + 1 }));
+      } catch (e) {
+        throw new Error(
+          (e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE"
+            ? tooLarge(limit)
+            : "This ZIP entry is corrupted.",
+        );
+      }
+    });
   } catch (e) {
     refuse(e instanceof Error ? e.message : "This ZIP is invalid.");
   }
@@ -123,12 +134,29 @@ export async function saveUpload(
   request: Request,
 ) {
   const db = env.DB;
+  const tokenHash = await hash(token),
+    drop = () => db.prepare("DELETE FROM skill_uploads WHERE tokenHash=?").bind(tokenHash).run();
+  // The body is read only for a live link, and the link must still be live once it is read.
+  const live = await db
+    .prepare("SELECT 1 FROM skill_uploads WHERE tokenHash=? AND expiresAt>=?")
+    .bind(tokenHash, Date.now())
+    .first();
+  const zip = live
+    ? await readCapped(request.body ?? new Blob([]).stream(), MAX_UPLOAD).catch(async () => {
+        await drop();
+        return refuse(
+          "The ZIP is larger than 17 MB. A skill holds 16 MB at most.",
+          413,
+          "too_large",
+        );
+      })
+    : new Uint8Array();
   // Used from now on, whatever the outcome.
   const link = await db
     .prepare(
       "DELETE FROM skill_uploads WHERE tokenHash=? RETURNING skillId,version,note,secretsConfirmed,expiresAt",
     )
-    .bind(await hash(token))
+    .bind(tokenHash)
     .first<{
       skillId: string;
       version: number;
@@ -153,9 +181,6 @@ export async function saveUpload(
   const { userId, name } = row,
     before = { content: row.content, files: JSON.parse(row.files) as SkillFile[] };
   if (row.version !== link.version) return changed(name, row.version, link.version);
-  const zip = await readCapped(request.body ?? new Blob([]).stream(), MAX_UPLOAD).catch(() =>
-    refuse("The ZIP is larger than 17 MB. A skill holds 16 MB at most.", 413, "too_large"),
-  );
   const folder = await readFolder(zip);
   // Checked before a single file is kept.
   try {

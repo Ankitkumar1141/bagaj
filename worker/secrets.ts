@@ -6,7 +6,7 @@ export const MAX_SCAN = 1024 * 1024;
 
 // Every repetition is bounded: these run on up to 5 MB of text nobody checked.
 const KEY =
-  /\bsk-[\w-]{20,}|\b(?:sk_live_|rk_live_|ghp_|gho_|ghs_|github_pat_|glpat-)[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\bxox[baprs]-[\w-]{10,}|\beyJ[\w-]{5,2000}\.[\w-]{5,4000}\.[\w-]{5,}|-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----/;
+  /\bsk-[\w-]{20,}|\b(?:sk_live_|rk_live_|ghp_|gho_|ghs_|github_pat_|glpat-)[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\bxox[baprs]-[\w-]{10,}|(?<![\w-])eyJ[\w-]{5,2000}\.[\w-]{5,4000}\.[\w-]{5,}|-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----/;
 const URL_PASSWORD = /\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s/:@]{1,200}:[^\s/@]{1,200}@/i;
 const ASSIGNMENT =
   /(?:^|[^a-z])(password|passwd|pwd|mdp|mot de passe|api[ _-]?key|cl[ée][ _-]api|token|secret)["'*`]{0,3}\s{0,20}[:=][\s*`]*("[^"]*"|'[^']*'|[^\s,;]+)/i;

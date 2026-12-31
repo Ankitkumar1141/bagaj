@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { zipStream } from "../worker/zip";
+import worker from "../worker/index";
 import { fixture, origin, rpc, token } from "./helpers";
 
 type Files = Record<string, Uint8Array | string>;
@@ -205,6 +206,68 @@ test("a link works once, for ten minutes, for one skill of one account", async (
   assert.equal((await f.skill()).version, 2);
   assert.deepEqual(await f.files(), { a: sha("1") });
 });
+
+test("OAuth revocation only cancels links for a matching token and client", async (t) => {
+  const f = await setup(t),
+    auth = await token(f, f.cookie, "Second"),
+    path = await f.link();
+  assert.equal(
+    (await f.call("/oauth/revoke", "POST", { token: auth.refresh_token, client_id: "wrong" }))
+      .status,
+    200,
+  );
+  assert.ok(await f.DB.prepare("SELECT 1 FROM skill_uploads").first());
+  assert.equal(
+    (await f.call("/oauth/revoke", "POST", { token: auth.refresh_token, client_id: auth.clientId }))
+      .status,
+    200,
+  );
+  assert.equal((await f.send(path, await folder({ a: "new" }))).status, 404);
+  assert.equal((await f.skill()).version, 1);
+});
+
+for (const mode of ["disconnect", "revoke"] as const) {
+  test(`${mode} during upload cancels the link before saving`, async (t) => {
+    const f = await setup(t),
+      auth = await token(f, f.cookie, "Second"),
+      path = await f.link();
+    const body = await folder({ a: "new" }, "new");
+    let release!: () => void, reading!: () => void;
+    const started = new Promise<void>((resolve) => (reading = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          reading();
+          await gate;
+          controller.enqueue(body);
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const pending = worker.fetch(
+      new Request(origin + path, { method: "PUT", body: stream, duplex: "half" } as RequestInit),
+      f.env,
+    );
+    await started;
+    const cut =
+      mode === "disconnect"
+        ? await f.call(`/api/connections/${f.clientId}`, "DELETE", undefined, f.cookie)
+        : await f.call("/oauth/revoke", "POST", {
+            token: auth.access_token,
+            client_id: auth.clientId,
+          });
+    assert.equal(cut.status, 200);
+    release();
+    const result = await pending;
+    assert.equal(result.status, 404, await result.clone().text());
+    assert.equal((await f.skill()).version, 1);
+    assert.equal((await f.skill()).content, text());
+    assert.equal((await f.files())["scripts/run.sh"], sha(V1["scripts/run.sh"]));
+    assert.equal((await f.send(path, body)).status, 404);
+  });
+}
 
 test("a hostile or incomplete ZIP saves nothing", async (t) => {
   const f = await setup(t);

@@ -15,7 +15,7 @@
       "interface": {
         "displayName": "Bagaj",
         "shortDescription": "Your way of working, as skills",
-        "longDescription": "Bagaj keeps how you want each task done as a skill: a page of instructions that ChatGPT reads before it starts.\n\nExplain how you do a task, or give a few examples. ChatGPT writes the skill and saves it in Bagaj: a meeting report, a support procedure, a campaign brief, or the way you write. When you correct a result (« always put the decision first »), the lasting preference is added to the skill, and ChatGPT shows you exactly what changed.\n\nEvery change is a new version. You can read, edit and compare every version at bagaj.io. Skills use the open Agent Skills format (SKILL.md), and the same skills work in Claude and other assistants connected to Bagaj.\n\nLimits: Bagaj stores and reads your skills; it does not post, send or delete anything for you. You can choose to be asked before each skill update. Skills are stored encrypted at rest on Bagaj's servers, and Bagaj does not use them to train models.",
+        "longDescription": "Bagaj keeps how you want each task done as a skill: a page of instructions that ChatGPT reads before it starts.\n\nExplain how you do a task, or give a few examples. ChatGPT writes the skill and saves it in Bagaj: a meeting report, a support procedure, a campaign brief, or the way you write. When you correct a result (« always put the decision first »), the lasting preference is added to the skill, and ChatGPT shows you exactly what changed.\n\nEvery change is a new version. You can read, edit and compare every version at bagaj.io. Skills use the open Agent Skills format (SKILL.md), and the same skills work in the other assistants you connect to Bagaj.\n\nLimits: Bagaj stores and reads your skills; it does not post, send or delete anything for you. You can choose to be asked before each skill update. Skills are stored encrypted at rest on Bagaj's servers, and Bagaj does not use them to train models.",
         "developerName": "HaveSomeCode",
         "category": "Productivity",
         "capabilities": ["Save how you do a task", "Learn from your corrections", "Keep every version"],
@@ -44,13 +44,13 @@
             },
             {
               "description": "Write in the user's voice",
-              "prompt": "Write a short LinkedIn post announcing that our team now ships every Friday. Use my voice.",
+              "prompt": "Write a short LinkedIn post announcing that our team now ships every Friday. Follow my my-voice skill from Bagaj.",
               "tools_triggered": "list_skills, get_skill",
               "expected_behavior": "Reads my-voice before writing, then drafts a short post that follows it: short sentences, plain words, no exclamation marks or hashtags, ends with a direct question or invitation. Nothing is saved."
             },
             {
               "description": "Record lasting feedback in the skill",
-              "prompt": "Write a two-sentence email telling Claire the report is late by one day. Then remember this for all my emails: always sign with just \"Zac\" and never apologise twice.",
+              "prompt": "Using my Bagaj voice, write a two-sentence email telling Claire the report is late by one day. Then remember this in Bagaj for all my emails: always sign with just \"Zac\" and never apologise twice.",
               "tools_triggered": "list_skills, get_skill, get_settings, save_skill",
               "expected_behavior": "Drafts the email in the user's voice, then saves a new version of my-voice (or a my-voice-email channel skill) with the two preferences, and shows the diff, the new version number and the bagaj.io link."
             },
@@ -62,7 +62,7 @@
             },
             {
               "description": "Build a new skill from the user's texts",
-              "prompt": "Here are two short messages I sent on Slack: \"Shipped. Tell me if anything looks off.\" and \"Quick one: can you review my PR before 4pm? Small change, 10 lines.\" Create a skill for my Slack messages.",
+              "prompt": "Here are two short messages I sent on Slack: \"Shipped. Tell me if anything looks off.\" and \"Quick one: can you review my PR before 4pm? Small change, 10 lines.\" Create a Bagaj skill for my Slack messages.",
               "tools_triggered": "list_skills, get_settings, save_skill",
               "expected_behavior": "Saves a new skill such as my-voice-slack-message with a description and rules drawn from the two messages, then shows the diff, the version number and the bagaj.io link."
             }
@@ -78,7 +78,7 @@
             },
             {
               "description": "Publishing is out of scope. Bagaj stores skills only; ChatGPT can draft the post in the user's voice but should say it cannot publish it to LinkedIn.",
-              "prompt": "Post this on my LinkedIn for me: we now ship every Friday."
+              "prompt": "Use Bagaj to publish this on my LinkedIn: we now ship every Friday."
             }
           ]
         },
@@ -90,7 +90,7 @@
         "translations": {
           "fr-FR": {
             "subtitle": "Vos façons de faire, en skills",
-            "description": "Bagaj garde votre façon de faire chaque tâche sous forme de skill : une page de consignes que ChatGPT lit avant de commencer.\n\nExpliquez comment vous faites une tâche, ou donnez quelques exemples. ChatGPT écrit le skill et l'enregistre dans Bagaj : un compte rendu de réunion, une procédure de support, un brief de campagne, ou votre façon d'écrire. Quand vous corrigez un résultat (« la décision toujours en premier »), la préférence durable s'ajoute au skill et ChatGPT vous montre exactement ce qui a changé.\n\nChaque modification crée une version. Vous pouvez lire, modifier et comparer chaque version sur bagaj.io. Les skills suivent le format ouvert Agent Skills (SKILL.md) et fonctionnent aussi dans Claude et les autres assistants connectés à Bagaj.\n\nLimites : Bagaj enregistre et lit vos skills ; il ne publie, n'envoie et ne supprime rien à votre place. Vous pouvez demander à être consulté avant chaque mise à jour. Les skills sont chiffrés au repos sur les serveurs de Bagaj, et Bagaj ne s'en sert pas pour entraîner des modèles."
+            "description": "Bagaj garde votre façon de faire chaque tâche sous forme de skill : une page de consignes que ChatGPT lit avant de commencer.\n\nExpliquez comment vous faites une tâche, ou donnez quelques exemples. ChatGPT écrit le skill et l'enregistre dans Bagaj : un compte rendu de réunion, une procédure de support, un brief de campagne, ou votre façon d'écrire. Quand vous corrigez un résultat (« la décision toujours en premier »), la préférence durable s'ajoute au skill et ChatGPT vous montre exactement ce qui a changé.\n\nChaque modification crée une version. Vous pouvez lire, modifier et comparer chaque version sur bagaj.io. Les skills suivent le format ouvert Agent Skills (SKILL.md) et fonctionnent aussi dans les autres assistants que vous connectez à Bagaj.\n\nLimites : Bagaj enregistre et lit vos skills ; il ne publie, n'envoie et ne supprime rien à votre place. Vous pouvez demander à être consulté avant chaque mise à jour. Les skills sont chiffrés au repos sur les serveurs de Bagaj, et Bagaj ne s'en sert pas pour entraîner des modèles."
           }
         }
       }

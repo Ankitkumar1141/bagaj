@@ -80,7 +80,7 @@ export async function validateRequest(env: Env, p: Record<string, unknown>) {
     !token(p.code_challenge) ||
     typeof p.state !== "string" ||
     !p.state ||
-    p.state.length > 512 ||
+    p.state.length > 4096 ||
     /[\p{Cc}\p{Cf}]/u.test(p.state) ||
     (p.resource !== undefined && p.resource !== env.APP_ORIGIN + "/mcp") ||
     (p.scope !== undefined && p.scope !== "skills") ||
@@ -225,11 +225,15 @@ export async function handleOAuth(request: Request, env: Env) {
     if (path === "/oauth/revoke") {
       if (token(data.token)) {
         const h = await hash(data.token);
-        await env.DB.prepare(
-          "DELETE FROM oauth_tokens WHERE (accessTokenHash=? OR refreshTokenHash=?) AND clientId=?",
-        )
-          .bind(h, h, typeof data.client_id === "string" ? data.client_id : "")
-          .run();
+        const id = typeof data.client_id === "string" ? data.client_id : "";
+        const found =
+          "FROM oauth_tokens WHERE (accessTokenHash=? OR refreshTokenHash=?) AND clientId=?";
+        await env.DB.batch([
+          env.DB.prepare(
+            `DELETE FROM skill_uploads WHERE skillId IN (SELECT id FROM skills WHERE userId IN (SELECT userId ${found}))`,
+          ).bind(h, h, id),
+          env.DB.prepare(`DELETE ${found}`).bind(h, h, id),
+        ]);
       }
       return new Response(null, { status: 200, headers });
     }

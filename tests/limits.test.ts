@@ -101,7 +101,10 @@ test("skill count, deletion, usage and MCP limits", async (t) => {
   await f.DB.prepare("UPDATE skills SET content=? WHERE name='s1'")
     .bind(content("s1", "updated"))
     .run();
-  assert.equal((await rpc("list_skills", {})).result.structuredContent.usage.skills, 25);
+  // OpenAI refuses plugins that display a subscription plan: an AI gets the limits, never the plan's name.
+  const { usage: seen } = (await rpc("list_skills", {})).result.structuredContent;
+  assert.equal(seen.skills, 25);
+  assert.equal("plan" in seen, false);
   assert.equal((await f.call("/api/skills/s1", "DELETE", undefined, cookie)).status, 200);
   assert.equal((await save("s26")).status, 200);
 });
