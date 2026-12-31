@@ -8,6 +8,9 @@
         "com.openai": {
           "auth": {
             "type": "oauth",
+            "authorizationUrl": "https://bagaj.io/oauth/authorize",
+            "tokenUrl": "https://bagaj.io/oauth/token",
+            "registrationUrl": "https://bagaj.io/oauth/register",
             "client": {
               "mode": "dcr"
             },

@@ -15,6 +15,9 @@ if (ui.longDescription.length > 4000) fail("longDescription over 4000 characters
 for (const p of ui.defaultPrompt) if (p.length > 128) fail(`starter prompt over 128 characters: ${p}`);
 for (const [loc, t] of Object.entries(oa.publication?.translations ?? {}))
   if (t.subtitle && t.subtitle.length > 30) fail(`${loc} subtitle over 30 characters`);
+const { auth } = JSON.parse(readFileSync("plugin/mcp.json", "utf8")).mcpServers.bagaj.extensions["com.openai"];
+for (const k of ["authorizationUrl", "tokenUrl", "registrationUrl"])
+  if (!auth[k]?.startsWith("https://")) fail(`mcp.json auth.${k} is required by the dashboard`);
 const cases = oa.review.test_cases;
 if (cases.positive.length !== 5 || cases.negative.length !== 3) fail("need exactly 5 positive and 3 negative cases");
 for (const f of [ui.logo, ui.composerIcon]) if (!existsSync("plugin/" + f)) fail(`missing ${f}`);
