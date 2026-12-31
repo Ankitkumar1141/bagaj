@@ -172,8 +172,9 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
   const projectInstructions = await initialize(auth.access_token);
   assert.equal(await initialize(otherAuth.access_token), instructions);
   assert.equal(projectInstructions.slice(0, 240), instructions.slice(0, 240));
+  assert.match(projectInstructions, /In Claude, if a native skill's security scan is pending/);
   assert.equal(
-    projectInstructions,
+    projectInstructions.replace(/In Claude, if a native skill's security scan is pending[^\n]*\n\n/, ""),
     instructions.replace(
       "One exception:",
       "Some of the user's skills are kept for one project, and your app's list leaves them out. When you know the project or repository you are working in, call `list_skills` with `project` even if your app already lists a matching skill.\n\nOne exception:",

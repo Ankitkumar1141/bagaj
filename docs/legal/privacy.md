@@ -1,6 +1,6 @@
 # Bagaj privacy policy
 
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
 Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, such as a "my voice" skill that describes how you write, and serves them back to your agent through MCP. This page explains what we keep, where it goes, how long we keep it and how to have it removed.
 
@@ -52,7 +52,7 @@ Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowle
 
 When your agent loads a skill, the skill, its files and its state are sent to the AI provider you connected (Claude, ChatGPT, Gemini or another). From that point the provider's own terms and privacy policy apply. We do not control what the provider does with them.
 
-According to [Anthropic's connector documentation](https://claude.com/docs/connectors/building/skills), Anthropic scans skills from directory connectors and from custom connectors in Enterprise organizations that have security scanning enabled. When a changed skill version is loaded, the scan fetches its listed files from the connector; it can take several minutes and can block loading. This does not mean that ordinary non-directory connector traffic is scanned. If native loading is unavailable or blocked, Bagaj's `get_skill` tool remains available; using it does not mean that a scan passed.
+According to [Anthropic's connector documentation](https://claude.com/docs/connectors/building/skills), Anthropic scans skills from directory connectors added through claude.ai and from custom connectors in Enterprise organizations that have security scanning enabled. When a changed skill version is loaded, the scan fetches its listed files from the connector; it can take several minutes and can block loading. This does not mean that ordinary non-directory connector traffic is scanned. Bagaj's `get_skill` tool sends skill content without this scan; using it does not mean that a scan passed.
 
 ## Who receives your data
 

@@ -1,6 +1,6 @@
 # Politique de confidentialité de Bagaj
 
-Dernière mise à jour : 30 décembre 2026
+Dernière mise à jour : 31 décembre 2026
 
 Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que votre agent IA utilise, par exemple une compétence « ma voix » qui décrit votre façon d'écrire, et les lui renvoie via MCP. Cette page explique ce que nous gardons, où cela va, combien de temps nous le gardons et comment le faire supprimer.
 
@@ -51,6 +51,8 @@ Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowled
 ## Votre fournisseur d'IA
 
 Quand votre agent charge une compétence, celle-ci, ses fichiers et son état sont envoyés au fournisseur d'IA que vous avez connecté (Claude, ChatGPT, Gemini ou autre). À partir de là, les conditions et la politique de confidentialité du fournisseur s'appliquent. Nous ne contrôlons pas ce qu'il en fait.
+
+Selon la [documentation d'Anthropic sur les connecteurs](https://claude.com/docs/connectors/building/skills), Anthropic analyse les compétences des connecteurs de l'annuaire ajoutés via claude.ai et celles des connecteurs personnalisés des organisations Enterprise ayant activé l'analyse de sécurité. Lors du chargement d'une version modifiée, l'analyse récupère les fichiers listés auprès du connecteur ; elle peut prendre plusieurs minutes et bloquer le chargement. Cela ne signifie pas que le trafic ordinaire des connecteurs hors annuaire est analysé. L'outil `get_skill` de Bagaj envoie le contenu d'une compétence sans cette analyse ; son utilisation ne signifie pas qu'une analyse a réussi.
 
 ## Qui reçoit vos données
 
