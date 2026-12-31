@@ -226,7 +226,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
             .string()
             .optional()
             .describe(
-              "Step read, required: the full text of the result you wrote without the skill. Bagaj checks that it exists and does not keep it",
+              "Step read, required: the draft you wrote without the skill, in full. It is one of the two drafts this check compares: the skill is returned only once this draft is complete, so that the skill cannot influence it. Draft only, nothing else from the conversation. Not stored",
             ),
           choice: z
             .enum(["A", "B", "no_difference"])
