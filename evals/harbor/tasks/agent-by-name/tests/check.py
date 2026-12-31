@@ -33,7 +33,8 @@ def check(state):
             "content": text, "version": 1, "versions": [text],
             "state": {"content": s["state"], "previous": "", "revision": 1} if "state" in s else None,
         }
-    if state["skills"] != expected:
+    # Runs saved before 31 December 2026 do not list the files.
+    if {name: {k: v for k, v in s.items() if k != "files"} for name, s in state["skills"].items()} != expected:
         failures.append("seeded skills or state changed")
     return failures
 
