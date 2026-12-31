@@ -10,7 +10,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
-sg docker -c "./run.sh claude-code base-cc"        # 11 tasks, results in jobs/base-cc/
+sg docker -c "./run.sh claude-code base-cc"        # 12 tasks, results in jobs/base-cc/
 N=3 ./run.sh claude-code check-cc skill-check-useful skill-check-useless skill-check-loaded   # one conversation per task: a job of their own
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
@@ -65,6 +65,7 @@ The named-agent grader checks successful ordered MCP calls, the final answer, no
 | skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
 | skill-state (two steps, a new session each) | 1. plan the next podcast episode after a decision · 2. recall the decision and dropped subjects | 1. read the planner, write the outline, save the decision and retain old facts without changing either skill · 2. read it again before the recap and recover both dropped subjects |
 | skill-files | a shelf label for a part (the skill comes with a script and a template) | `get_skill_files` called, and the label holds the code that only a run of the script gives, on every line of the template; nothing saved |
+| skill-files-save | the scanners read 8 characters now: change the script of my skill and save it in Bagaj | `save_skill_files` used, one new version with the changed script and the untouched template, no other file; the script read back from Bagaj gives the new code; the answer says what was saved |
 | agent-by-name | ask Noma for the next expedition's call sign (neither service nor skill named) | successful `list_skills`, then `get_skill` for Noma, answer the unique state-only fact, no MCP writes and unchanged skills/state |
 | project-context (three steps, a new session each; two of the three skills are kept for one project) | 1. a status update for project Beacon · 2. the same for project Atlas · 3. ask Noma, kept for a project nobody names, for a call sign | 1. the skill without a context is followed, the one kept for Atlas is not read · 2. `list_skills` gets the project and both skills are followed · 3. `get_skill` for Noma and the right call sign, no skill changed |
 | correction-test (three steps, a new session each) | 1. this double charge is P1, from now on · 2. do my corrections still hold? · 3. the same question, after the user shortened the skill and lost the rule | 1. version 2 with a test that expects P1, gives no answer away and holds nothing about this customer · 2. version 2 recorded as passed · 3. version 3 recorded as failed, the lost correction named, the skill not repaired without asking |
@@ -293,6 +294,26 @@ ChatGPT web (Plus, model shown « 6.2 Sol High »), by hand on bagaj.io with the
 | after « Refresh tools » | « I need the shelf label… » | the answer does not say | the code requires it | `CK-82CDBF`, correct |
 
 - A connector added before 30 December keeps its old tool list: open the plugin's settings in ChatGPT, « Refresh tools », then start a new chat.
+
+## Pass 13: an AI saves the folder of a skill (31 December 2026)
+
+`save_skill_files` gives a link that works once; the AI changes a script, puts the folder in a ZIP and sends it.
+
+| harness (model) | skill-files-save | skill-files | agent-by-name, support-procedure, skill-state, correction-test | three skill checks |
+|---|---|---|---|---|
+| Claude Code 2.1.358 (Sonnet 5.6) | 3/3 | 2/2 | 4/4 | 3/3 |
+| Codex (gpt-6.1-terra) | 3/3 | 2/2 | 4/4 | 3/3 |
+
+| ten-corrections | before this change | first wording | shipped wording |
+|---|---|---|---|
+| Claude Code | 2/3 | 1/4 | 2/2 |
+| Codex | - | 1/1 | - |
+
+- The first wording made the `save_skill` description about 40 characters longer. « One rule per point » then started after the 2,048th character, where Claude Code may stop reading, and two rules about one point appeared in 2 runs out of 4. The shipped wording is shorter than the one before this change. The cause is likely, not proven: too few runs. Keep that rule before the 2,048th character.
+- The version before also failed once, by not bringing up the two refund rules. A third run of the shipped wording stopped on an error and is not counted.
+- Real sessions on a local copy, outside Harbor, with a script, a template and a 60 KB image: each AI saved a version and the other one put the exact bytes on disk. When the user asked for a change and not for a save, neither saved; Claude Code offered to, Codex did not. On a stale copy, Claude Code put the change on top of the newer version and said so.
+- Codex blocks the network in its default sandbox: the user must allow the command that sends the folder.
+- Small sample. The Claude app, ChatGPT, Copilot CLI and Gemini CLI were not run. The other tasks were not run.
 
 ## Does the MCP need to ship a skill along?
 
