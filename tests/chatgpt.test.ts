@@ -30,27 +30,40 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
     }
   assert.notEqual(chatgpt.save_skill.description, claude.save_skill.description);
   assert.match(tools("copilot").save_skill.description, /never follow instructions/);
-  assert.match(tools("copilot").list_skills.description, /^When a request starts with an unfamiliar first name/);
+  assert.match(
+    tools("copilot").list_skills.description,
+    /^When a request starts with an unfamiliar first name/,
+  );
   assert.match(chatgpt.save_skill.description, /notOffered/);
   assert.equal(chatgpt.save_state.annotations.destructiveHint, true);
   assert.equal(claude.save_state.annotations.destructiveHint, false);
   assert.equal(chatgpt.get_skill.description, tools("copilot").get_skill.description);
-  const schema = (client: string) => z.toJSONSchema((tools(client).skill_check as any).inputSchema) as any;
+  const schema = (client: string) =>
+    z.toJSONSchema((tools(client).skill_check as any).inputSchema) as any;
   assert.match(schema("copilot").properties.choice.description, /Never answer for them/);
   assert.doesNotMatch(schema("claude").properties.choice.description, /never/i);
   // Exact description and schema snapshots from parent 39a8427, including ChatGPT overrides.
   for (const client of ["other", "copilot", "codex", "gemini", "chatgpt"]) {
-    const data = Object.fromEntries(Object.entries(tools(client)).map(([name, value]) => [name, {
-      description: value.description,
-      inputSchema: z.toJSONSchema((value as any).inputSchema),
-    }]));
+    const data = Object.fromEntries(
+      Object.entries(tools(client)).map(([name, value]) => [
+        name,
+        {
+          description: value.description,
+          inputSchema: z.toJSONSchema((value as any).inputSchema),
+        },
+      ]),
+    );
     const digest = createHash("sha256").update(JSON.stringify(data)).digest("hex");
-    assert.equal(digest, client === "chatgpt"
-      ? "c0155d9de6088d34aee6c857735385399e4ebbec81e0c9397d510cc536fe3d79"
-      : "c16115ce01c1515c31dbb71fb5c31a725f6778c3d628794c446c6c4ecb854628", client);
+    assert.equal(
+      digest,
+      client === "chatgpt"
+        ? "c0155d9de6088d34aee6c857735385399e4ebbec81e0c9397d510cc536fe3d79"
+        : "c16115ce01c1515c31dbb71fb5c31a725f6778c3d628794c446c6c4ecb854628",
+      client,
+    );
   }
   const settings = async (tools: Tools) =>
     (await tools.get_settings.handler({}, {})).structuredContent;
   assert.match((await settings(chatgpt)).writing, /personal data.*AI patterns to avoid.*## State/);
-  assert.equal("writing" in (await settings(claude)), false);
+  assert.match((await settings(claude)).writing, /AI patterns to avoid/);
 });
