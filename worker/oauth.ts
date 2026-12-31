@@ -80,7 +80,7 @@ export async function validateRequest(env: Env, p: Record<string, unknown>) {
     !token(p.code_challenge) ||
     typeof p.state !== "string" ||
     !p.state ||
-    p.state.length > 512 ||
+    p.state.length > 4096 ||
     /[\p{Cc}\p{Cf}]/u.test(p.state) ||
     (p.resource !== undefined && p.resource !== env.APP_ORIGIN + "/mcp") ||
     (p.scope !== undefined && p.scope !== "skills") ||
